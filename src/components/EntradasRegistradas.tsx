@@ -38,18 +38,24 @@ interface Registration {
 
 interface EnrichedRegistration extends Registration {
   signedReceiptUrl?: string
+  /** Medio que se muestra: se resuelve al cargar, cuando ya se sabe si el evento es gratis. */
+  medio: Medio
 }
 
 /** Estados de pago de Mercado Pago, en castellano para la vista del staff. */
 type Filtro =
   | 'vendidas' | 'ingresaron' | 'pendientes' | 'porVerificar' | 'conComprobante'
   | 'sinPagar' | 'rechazadas' | 'webSinPagar' | 'webLiberadas'
-  | 'transferencia' | 'mercadopago' | 'web'
+  | 'transferencia' | 'mercadopago' | 'web' | 'gratis'
 
-type Medio = 'transferencia' | 'mercadopago' | 'web'
+type Medio = 'transferencia' | 'mercadopago' | 'web' | 'gratis'
 
 // Sin provider = alta manual / transferencia, igual que en esVendida.
-function medioDe(r: { payment_provider: string | null }): Medio {
+// Un evento gratuito guarda sus entradas como 'transferencia' (api/registro-entrada.ts
+// lo fija para todo ese flujo) o sin provider, así que el medio sólo no alcanza:
+// lo que manda es si el evento era gratis, igual que en Contabilidad.
+function medioDe(r: { payment_provider: string | null }, eventoGratis: boolean): Medio {
+  if (eventoGratis) return 'gratis'
   return r.payment_provider === 'mercadopago' || r.payment_provider === 'web' ? r.payment_provider : 'transferencia'
 }
 
@@ -57,6 +63,7 @@ const MEDIOS: Record<Medio, { label: string; badge: string }> = {
   transferencia: { label: 'Transferencia', badge: 'bg-violet-900/40 text-violet-300 border-violet-500/40' },
   mercadopago: { label: 'Mercado Pago', badge: 'bg-sky-900/40 text-sky-300 border-sky-500/40' },
   web: { label: 'Web', badge: 'bg-emerald-900/40 text-emerald-300 border-emerald-500/40' },
+  gratis: { label: 'Gratis', badge: 'bg-white/5 text-gray-300 border-white/20' },
 }
 
 // Una sola definición por chip: la usan el contador y la lista, para que el
@@ -77,10 +84,11 @@ const PREDICADOS: Record<Filtro, (r: EnrichedRegistration) => boolean> = {
   // Reservas de la web que todavía no se pagaron: ocupan cupo pero no son ventas.
   webSinPagar: r => r.payment_provider === 'web' && esReservada(r),
   webLiberadas: r => esWebLiberada(r),
-  // Por medio de pago, sobre las vendidas: las tres suman el total de Vendidas.
-  transferencia: r => esVendida(r) && medioDe(r) === 'transferencia',
-  mercadopago: r => esVendida(r) && medioDe(r) === 'mercadopago',
-  web: r => esVendida(r) && medioDe(r) === 'web',
+  // Por medio de pago, sobre las vendidas: los cuatro suman el total de Vendidas.
+  transferencia: r => esVendida(r) && r.medio === 'transferencia',
+  mercadopago: r => esVendida(r) && r.medio === 'mercadopago',
+  web: r => esVendida(r) && r.medio === 'web',
+  gratis: r => esVendida(r) && r.medio === 'gratis',
 }
 
 const VACIO: Record<Filtro, string> = {
@@ -96,6 +104,7 @@ const VACIO: Record<Filtro, string> = {
   transferencia: 'No hay entradas vendidas por transferencia.',
   mercadopago: 'No hay entradas vendidas por Mercado Pago.',
   web: 'No hay entradas vendidas por la web.',
+  gratis: 'No hay entradas de evento gratuito.',
 }
 
 function traducirEstadoMp(status: string | null): string {
@@ -152,11 +161,17 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
   const loadRegistrations = useCallback(async () => {
     if (!evento) return
     setLoading(true)
-    const { data, error } = await supabase
-      .from('ticket_registrations')
-      .select('id, name, email, event_id, token, registered_at, used_at, receipt_url, payment_verified, is_banned, instagram, phone, payment_provider, mp_status, mp_external_reference, mp_expires_at, origen, ticket_type_id, ticket_type_nombre, pack_pos, pack_size, order_ref, price_per_ticket')
-      .eq('event_id', evento.id)
-      .order('registered_at', { ascending: false })
+    // is_paid se pide aparte: el evento puede venir por props como { id, name }.
+    const [{ data, error }, { data: ev }] = await Promise.all([
+      supabase
+        .from('ticket_registrations')
+        .select('id, name, email, event_id, token, registered_at, used_at, receipt_url, payment_verified, is_banned, instagram, phone, payment_provider, mp_status, mp_external_reference, mp_expires_at, origen, ticket_type_id, ticket_type_nombre, pack_pos, pack_size, order_ref, price_per_ticket')
+        .eq('event_id', evento.id)
+        .order('registered_at', { ascending: false }),
+      supabase.from('events').select('is_paid').eq('id', evento.id).maybeSingle(),
+    ])
+    // Sólo un false explícito es gratis: si la consulta falla, se muestra el medio como antes.
+    const eventoGratis = ev?.is_paid === false
 
     if (error || !data) {
       setRows([])
@@ -166,7 +181,8 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
     }
 
     const enriched: EnrichedRegistration[] = await Promise.all(
-      data.map(async (r) => {
+      data.map(async (fila) => {
+        const r = { ...fila, medio: medioDe(fila, eventoGratis) }
         if (!r.receipt_url) return r
         const path = extractStoragePath(r.receipt_url)
         if (!path) return r
@@ -443,6 +459,7 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
   const porTransferencia = cuenta('transferencia')
   const porMp = cuenta('mercadopago')
   const porWeb = cuenta('web')
+  const porGratis = cuenta('gratis')
   const porTipo = contarPorTanda(rows)
 
   if (!evento) return null
@@ -524,6 +541,7 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
                   { f: 'transferencia', label: 'Transferencia', n: porTransferencia, num: 'text-violet-300', on: 'bg-violet-900/30 border-violet-400/60', off: 'border-violet-500/30 hover:border-violet-400/60' },
                   { f: 'mercadopago', label: 'Mercado Pago', n: porMp, num: 'text-sky-300', on: 'bg-sky-900/30 border-sky-400/60', off: 'border-sky-500/30 hover:border-sky-400/60' },
                   { f: 'web', label: 'Web', n: porWeb, num: 'text-emerald-300', on: 'bg-emerald-900/30 border-emerald-400/60', off: 'border-emerald-500/30 hover:border-emerald-400/60' },
+                  { f: 'gratis', label: 'Gratis', n: porGratis, num: 'text-gray-300', on: 'bg-white/10 border-white/50', off: 'border-white/20 hover:border-white/40' },
                   { f: 'ingresaron', label: 'Ingresaron', n: ingresados, num: 'text-olive-300', on: 'bg-olive-900/40 border-olive-400/60', off: 'border-white/20 hover:border-white/40', always: true },
                   { f: 'pendientes', label: 'Pendientes', n: pendientes, num: 'text-amber-400', on: 'bg-amber-900/30 border-amber-400/60', off: 'border-white/20 hover:border-white/40', always: true },
                   { f: 'porVerificar', label: 'Por verificar', n: porVerificar, num: 'text-orange-400', on: 'bg-orange-900/30 border-orange-400/60', off: 'border-orange-500/40 hover:border-orange-400/70' },
@@ -603,8 +621,8 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 min-w-0">
                             <p className="text-white font-medium text-sm truncate">{r.name}</p>
-                            <span className={`flex-shrink-0 text-[10px] leading-none px-1.5 py-1 rounded-md border ${MEDIOS[medioDe(r)].badge}`}>
-                              {MEDIOS[medioDe(r)].label}
+                            <span className={`flex-shrink-0 text-[10px] leading-none px-1.5 py-1 rounded-md border ${MEDIOS[r.medio].badge}`}>
+                              {MEDIOS[r.medio].label}
                             </span>
                           </div>
                           <p className="text-gray-400 text-xs truncate">{r.email}</p>
