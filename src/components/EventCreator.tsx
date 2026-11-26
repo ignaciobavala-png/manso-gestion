@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { Banknote, CalendarDays, CreditCard, Gift, Globe, InfinityIcon, Laptop, Lock, Mail, PartyPopper, Ticket, Users } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useAppStore } from '../store/useAppStore'
 import { previsualizarRecargo, parsearDecimal } from '../lib/mercadopago'
 import AlertModal from '../components/AlertModal'
 import TiposEntradaEditor from './TiposEntradaEditor'
 import { guardarTipos, precioDesde, validarTipos, type TipoDraft } from '../lib/tiposEntrada'
+import { inputEvento, MasOpciones, OpcionTarjetas, Seccion } from './formEvento'
+import { OPCIONES_PAGO, type PaymentMode } from '../lib/opcionesPago'
 
 interface Props {
   onCreated?: () => void
@@ -14,8 +17,6 @@ interface Props {
    */
   coworkPorDefecto?: boolean
 }
-
-type PaymentMode = 'transferencia' | 'mercadopago' | 'ambos'
 
 const slugify = (text: string) =>
   text.toLowerCase()
@@ -195,287 +196,208 @@ export default function EventCreator({ onCreated, coworkPorDefecto = false }: Pr
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Nombre del evento *</label>
-        <input
-          type="text"
-          value={form.name}
-          onChange={(e) => {
-            const name = e.target.value
-            setForm(prev => ({
-              ...prev,
-              name,
-              slug: slugEdited ? prev.slug : slugify(name),
-            }))
-          }}
-          placeholder="Ej: La Nube — Vinilos"
-          className="w-full px-4 py-3 bg-neutral-900/80 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">Link del evento</label>
-        <div className="flex items-center gap-2 bg-neutral-900/80 border border-white/20 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-terra-500 focus-within:border-transparent">
-          <span className="text-gray-400 text-sm whitespace-nowrap">/registro/</span>
+    <div className="space-y-6">
+      <Seccion numero={1} icono={<CalendarDays size={18} />} titulo="Lo básico">
+        <div>
+          <label htmlFor="ev-nombre" className="block text-sm font-medium text-gray-300 mb-2">Nombre del evento *</label>
           <input
+            id="ev-nombre"
             type="text"
-            value={form.slug}
+            value={form.name}
             onChange={(e) => {
-              setSlugEdited(true)
-              setForm(prev => ({ ...prev, slug: slugify(e.target.value) }))
+              const name = e.target.value
+              setForm(prev => ({
+                ...prev,
+                name,
+                slug: slugEdited ? prev.slug : slugify(name),
+              }))
             }}
-            placeholder="la-nube-vinilos"
-            className="flex-1 bg-transparent text-white text-sm placeholder-gray-600 focus:outline-none min-w-0"
+            placeholder="Ej: La Nube — Vinilos"
+            className={inputEvento}
           />
         </div>
-        <p className="text-xs text-gray-400 mt-1">Se genera automáticamente desde el nombre. Podés editarlo.</p>
-      </div>
-      {!coworkPorDefecto && (
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-3">Tipo de fecha</label>
-        <div className="flex rounded-xl overflow-hidden border border-white/20 bg-neutral-900/80">
-          <button
-            type="button"
-            onClick={() => setCoworkDay(false)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              !coworkDay
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Evento
-          </button>
-          <button
-            type="button"
-            onClick={() => setCoworkDay(true)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              coworkDay
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Cowork Day
-          </button>
+
+        <div>
+          <label htmlFor="ev-fecha" className="block text-sm font-medium text-gray-300 mb-2">Fecha y hora *</label>
+          <input
+            id="ev-fecha"
+            type="datetime-local"
+            value={form.startDate}
+            onChange={(e) => setForm(prev => ({ ...prev, startDate: e.target.value }))}
+            className={`${inputEvento} [color-scheme:dark]`}
+          />
         </div>
-        {coworkDay && (
-          <p className="text-xs text-gray-400 mt-1">
-            Sale en /cowork en vez de la cartelera, y pide teléfono e Instagram al reservar.
-          </p>
-        )}
-      </div>
-      )}
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-3">Visibilidad</label>
-        <div className="flex rounded-xl overflow-hidden border border-white/20 bg-neutral-900/80">
-          <button
-            type="button"
-            onClick={() => setIsPrivate(false)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              !isPrivate
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Público
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsPrivate(true)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              isPrivate
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Privado
-          </button>
+
+        <div>
+          <label htmlFor="ev-descripcion" className="block text-sm font-medium text-gray-300 mb-2">Descripción</label>
+          <textarea
+            id="ev-descripcion"
+            value={form.description}
+            onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
+            rows={2}
+            placeholder="Opcional"
+            className={`${inputEvento} resize-none`}
+          />
         </div>
-        {isPrivate && (
-          <p className="text-xs text-gray-400 mt-1">El evento no aparece en la cartelera pública. Se accede solo con el link privado.</p>
-        )}
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-3">Entradas por persona</label>
-        <div className="flex rounded-xl overflow-hidden border border-white/20 bg-neutral-900/80">
-          <button
-            type="button"
-            onClick={() => setOneTicketPerEmail(false)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              !oneTicketPerEmail
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Sin límite
-          </button>
-          <button
-            type="button"
-            onClick={() => setOneTicketPerEmail(true)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              oneTicketPerEmail
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            1 por email
-          </button>
-        </div>
-        {oneTicketPerEmail && (
-          <p className="text-xs text-gray-400 mt-1">Cada email solo puede registrar una entrada.</p>
-        )}
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-3">Tipo de entrada</label>
-        <div className="flex rounded-xl overflow-hidden border border-white/20 bg-neutral-900/80">
-          <button
-            type="button"
-            onClick={() => setIsPaid(false)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              !isPaid
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Gratuita
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsPaid(true)}
-            className={`flex-1 py-3 text-sm font-medium transition-colors ${
-              isPaid
-                ? 'bg-terra-600 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Entrada paga
-          </button>
-        </div>
-      </div>
-      {isPaid && (
-        <>
-          {!conTipos && <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">Precio de entrada</label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">$</span>
+
+        <MasOpciones titulo="Link del evento" resumen={form.slug ? `/registro/${form.slug}` : undefined}>
+          <div>
+            <div className="flex items-center gap-2 bg-neutral-900/80 border border-white/20 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-terra-500 focus-within:border-transparent">
+              <span className="text-gray-400 text-sm whitespace-nowrap">/registro/</span>
               <input
-                type="number"
-                min="0"
-                value={form.ticketPrice}
-                onChange={(e) => setForm(prev => ({ ...prev, ticketPrice: e.target.value }))}
-                onWheel={(e) => e.currentTarget.blur()}
-                placeholder="0"
-                className="w-full pl-8 pr-4 py-3 bg-neutral-900/80 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent"
+                type="text"
+                aria-label="Link del evento"
+                value={form.slug}
+                onChange={(e) => {
+                  setSlugEdited(true)
+                  setForm(prev => ({ ...prev, slug: slugify(e.target.value) }))
+                }}
+                placeholder="la-nube-vinilos"
+                className="flex-1 bg-transparent text-white text-sm placeholder-gray-600 focus:outline-none min-w-0"
               />
             </div>
-            <p className="text-sm text-gray-400 mt-1">Se aplica igual para regular e invitado.</p>
-          </div>}
-
-          {/* Medio de pago */}
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-3">¿Cómo se paga la entrada?</label>
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                ['transferencia', 'Transferencia'],
-                ['mercadopago', 'Mercado Pago'],
-                ['ambos', 'Ambos'],
-              ] as [PaymentMode, string][]).map(([modo, etiqueta]) => (
-                <button
-                  key={modo}
-                  type="button"
-                  onClick={() => setPaymentMode(modo)}
-                  className={`py-3 px-2 rounded-xl text-sm font-medium transition-colors border ${
-                    paymentMode === modo
-                      ? 'bg-terra-600 border-terra-500 text-white'
-                      : 'bg-neutral-900/80 border-white/20 text-gray-400 hover:text-white'
-                  }`}
-                >
-                  {etiqueta}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-gray-400 mt-2">
-              {paymentMode === 'transferencia'
-                ? 'Hay que verificar cada entrada a mano contra el comprobante.'
-                : paymentMode === 'mercadopago'
-                  ? 'Las entradas se verifican solas cuando el pago se acredita.'
-                  : 'El asistente elige. Las de Mercado Pago se verifican solas.'}
-            </p>
+            <p className="text-xs text-gray-400 mt-1">Se genera automáticamente desde el nombre. Podés editarlo.</p>
           </div>
+        </MasOpciones>
+      </Seccion>
 
-          {paymentMode !== 'transferencia' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Recargo por pagar con Mercado Pago
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={form.mpSurcharge}
-                  onChange={(e) => setForm(prev => ({ ...prev, mpSurcharge: e.target.value }))}
-                  placeholder="0"
-                  className="w-full pl-4 pr-10 py-3 bg-neutral-900/80 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent"
-                />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">%</span>
+      <Seccion numero={2} icono={<Users size={18} />} titulo="Quién entra">
+        {!coworkPorDefecto && (
+          <OpcionTarjetas
+            etiqueta="Tipo de fecha"
+            valor={coworkDay ? 'cowork' : 'evento'}
+            onChange={v => setCoworkDay(v === 'cowork')}
+            opciones={[
+              { valor: 'evento', icono: <PartyPopper size={18} />, titulo: 'Evento', ayuda: 'Sale en la cartelera de eventos.' },
+              { valor: 'cowork', icono: <Laptop size={18} />, titulo: 'Cowork Day', ayuda: 'Sale en /cowork y pide teléfono e Instagram.' },
+            ]}
+          />
+        )}
+        <OpcionTarjetas
+          etiqueta="Visibilidad"
+          valor={isPrivate ? 'privado' : 'publico'}
+          onChange={v => setIsPrivate(v === 'privado')}
+          opciones={[
+            { valor: 'publico', icono: <Globe size={18} />, titulo: 'Público', ayuda: 'Aparece en la cartelera.' },
+            { valor: 'privado', icono: <Lock size={18} />, titulo: 'Privado', ayuda: 'Solo entra quien tenga el link.' },
+          ]}
+        />
+        <OpcionTarjetas
+          etiqueta="Entradas por persona"
+          valor={oneTicketPerEmail ? 'una' : 'libre'}
+          onChange={v => setOneTicketPerEmail(v === 'una')}
+          opciones={[
+            { valor: 'libre', icono: <InfinityIcon size={18} />, titulo: 'Sin límite', ayuda: 'Un email puede sacar varias.' },
+            { valor: 'una', icono: <Mail size={18} />, titulo: '1 por email', ayuda: 'Cada email saca una sola.' },
+          ]}
+        />
+      </Seccion>
+
+      <Seccion numero={3} icono={<CreditCard size={18} />} titulo="Cobro">
+        <OpcionTarjetas
+          etiqueta="¿Se cobra la entrada?"
+          valor={isPaid ? 'paga' : 'gratis'}
+          onChange={v => setIsPaid(v === 'paga')}
+          opciones={[
+            { valor: 'gratis', icono: <Gift size={18} />, titulo: 'Gratis', ayuda: 'Solo se registran.' },
+            { valor: 'paga', icono: <Banknote size={18} />, titulo: 'Paga', ayuda: 'Pagan para recibir el QR.' },
+          ]}
+        />
+        {isPaid && (
+          <>
+            {conTipos ? (
+              <p className="text-xs text-gray-400">El precio lo pone cada etapa o pack, más abajo.</p>
+            ) : (
+              <div>
+                <label htmlFor="ev-precio" className="block text-sm font-medium text-gray-300 mb-2">Precio de entrada</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium" aria-hidden>$</span>
+                  <input
+                    id="ev-precio"
+                    type="number"
+                    min="0"
+                    value={form.ticketPrice}
+                    onChange={(e) => setForm(prev => ({ ...prev, ticketPrice: e.target.value }))}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    placeholder="0"
+                    className={`${inputEvento} pl-8`}
+                  />
+                </div>
+                <p className="text-xs text-gray-400 mt-1">Se aplica igual para regular e invitado.</p>
               </div>
-              <p className="text-xs text-gray-400 mt-2">
-                {previewRecargo
-                  ? <>{conTipos ? 'La más barata sale' : 'La entrada sale'} <span className="text-white font-medium">${previewRecargo.conRecargo}</span> y entran <span className="text-white font-medium">${previewRecargo.neto}</span> netos, descontada la comisión de Mercado Pago (~4,3%).</>
-                  : <>Mercado Pago descuenta alrededor del 4,3% de cada venta. Dejalo en 0 para absorberlo, o cargá un porcentaje para trasladarlo al precio.</>}
-              </p>
-            </div>
-          )}
+            )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">Alias de pago (entradas)</label>
-            <input
-              type="text"
-              value={form.aliasPago}
-              onChange={(e) => setForm(prev => ({ ...prev, aliasPago: e.target.value }))}
-              placeholder="Ej: PROD.NOCHE.123"
-              className="w-full px-4 py-3 bg-neutral-900/80 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent"
+            <OpcionTarjetas
+              etiqueta="¿Cómo se paga?"
+              valor={paymentMode}
+              onChange={setPaymentMode}
+              opciones={OPCIONES_PAGO}
             />
-            <p className="text-xs text-gray-400 mt-1">Opcional. Si no se especifica, se usará el alias general del venue.</p>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">CBU de pago (entradas)</label>
-            <input
-              type="text"
-              value={form.cbuPago}
-              onChange={(e) => setForm(prev => ({ ...prev, cbuPago: e.target.value }))}
-              placeholder="Opcional"
-              className="w-full px-4 py-3 bg-neutral-900/80 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent"
-            />
-          </div>
-        </>
-      )}
+
+            {paymentMode !== 'transferencia' && (
+              <div>
+                <label htmlFor="ev-recargo" className="block text-sm font-medium text-gray-300 mb-2">
+                  Recargo por pagar con Mercado Pago
+                </label>
+                <div className="relative">
+                  <input
+                    id="ev-recargo"
+                    type="text"
+                    inputMode="decimal"
+                    value={form.mpSurcharge}
+                    onChange={(e) => setForm(prev => ({ ...prev, mpSurcharge: e.target.value }))}
+                    placeholder="0"
+                    className={`${inputEvento} pr-10`}
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium" aria-hidden>%</span>
+                </div>
+                <p className="text-xs text-gray-400 mt-2">
+                  {previewRecargo
+                    ? <>{conTipos ? 'La más barata sale' : 'La entrada sale'} <span className="text-white font-medium">${previewRecargo.conRecargo}</span> y entran <span className="text-white font-medium">${previewRecargo.neto}</span> netos, descontada la comisión de Mercado Pago (~4,3%).</>
+                    : <>Mercado Pago descuenta alrededor del 4,3% de cada venta. Dejalo en 0 para absorberlo, o cargá un porcentaje para trasladarlo al precio.</>}
+                </p>
+              </div>
+            )}
+
+            {paymentMode !== 'mercadopago' && (
+              <MasOpciones
+                titulo="Alias y CBU para transferir"
+                resumen={form.aliasPago.trim() || 'El general del venue'}
+              >
+                <div>
+                  <label htmlFor="ev-alias" className="block text-sm font-medium text-gray-300 mb-2">Alias de pago</label>
+                  <input
+                    id="ev-alias"
+                    type="text"
+                    value={form.aliasPago}
+                    onChange={(e) => setForm(prev => ({ ...prev, aliasPago: e.target.value }))}
+                    placeholder="Ej: PROD.NOCHE.123"
+                    className={inputEvento}
+                  />
+                  <p className="text-xs text-gray-400 mt-1">Si lo dejás vacío, se usa el alias general del venue.</p>
+                </div>
+                <div>
+                  <label htmlFor="ev-cbu" className="block text-sm font-medium text-gray-300 mb-2">CBU de pago</label>
+                  <input
+                    id="ev-cbu"
+                    type="text"
+                    value={form.cbuPago}
+                    onChange={(e) => setForm(prev => ({ ...prev, cbuPago: e.target.value }))}
+                    placeholder="Opcional"
+                    className={inputEvento}
+                  />
+                </div>
+              </MasOpciones>
+            )}
+          </>
+        )}
+      </Seccion>
 
       {/* Tipos de entrada (039): etapas y packs con precio y cupo propios */}
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-3">Etapas y packs</label>
+      <Seccion numero={4} icono={<Ticket size={18} />} titulo="Etapas, packs y vales">
         <TiposEntradaEditor tipos={tipos} onChange={setTipos} />
-      </div>
+      </Seccion>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Fecha y hora *</label>
-        <input
-          type="datetime-local"
-          value={form.startDate}
-          onChange={(e) => setForm(prev => ({ ...prev, startDate: e.target.value }))}
-          className="w-full px-4 py-3 bg-neutral-900/80 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent [color-scheme:dark]"
-        />
-      </div>
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">Descripción</label>
-        <textarea
-          value={form.description}
-          onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
-          rows={2}
-          placeholder="Opcional"
-          className="w-full px-4 py-3 bg-neutral-900/80 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent resize-none"
-        />
-      </div>
       <button
         onClick={handleCreate}
         disabled={saving}
