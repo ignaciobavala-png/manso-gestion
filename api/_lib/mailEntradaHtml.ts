@@ -12,7 +12,7 @@ export interface EntradaMail {
   /** src de la imagen del QR: cid:<id> en el mail real, data: en la vista previa. */
   qrSrc: string
   /** Vales que trae este QR (migración 052). Sin vales, no se muestra nada. */
-  vales?: { comida: number; bebida: number; trago: number }
+  vales?: { comida: number; bebida: number; trago: number; eleccion?: Record<string, string> }
 }
 
 export interface DatosMail {
@@ -76,7 +76,12 @@ export function textoValesMail(v: EntradaMail['vales']): string {
   if (!v) return ''
   return VALES_MAIL
     .filter(x => v[x.tipo] > 0)
-    .map(x => `${x.emoji} ${v[x.tipo]} ${v[x.tipo] === 1 ? x.singular : x.plural}`)
+    .map(x => {
+      // Con opción elegida (migración 053) se nombra lo que eligió: "🥤 Vino".
+      const elegida = v.eleccion?.[x.tipo]
+      if (elegida) return `${x.emoji} ${v[x.tipo] > 1 ? `${v[x.tipo]} × ` : ''}${elegida}`
+      return `${x.emoji} ${v[x.tipo]} ${v[x.tipo] === 1 ? x.singular : x.plural}`
+    })
     .join(' · ')
 }
 

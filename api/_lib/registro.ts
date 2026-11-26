@@ -39,6 +39,11 @@ export interface RegistroInput {
    * mismas filas en vez de crear otras.
    */
   order_ref?: string
+  /**
+   * Lo que elige cada QR de los vales con opciones (migración 053), en el
+   * mismo orden en que salen los QR: {"comida": "Tacos…", "bebida": "Vino"}.
+   */
+  elecciones?: Record<string, string>[]
 }
 
 export interface TicketResult {
@@ -60,6 +65,10 @@ export interface TipoRow {
   max_por_compra: number | null
   estado: string
   activo: boolean
+  vales_comida: number
+  vales_bebida: number
+  vales_trago: number
+  opciones_vales: Record<string, unknown> | null
 }
 
 export interface EventRow {
@@ -349,6 +358,55 @@ export function prorratear(precioUnidad: number, filas: number): number[] {
 
 const ORDER_REF_RE = /^[A-Za-z0-9_-]{8,100}$/
 
+const VALES = ['comida', 'bebida', 'trago'] as const
+
+/**
+ * Opciones de los vales del tipo (migración 053) que hay que elegir: sólo
+ * las de un vale que el tipo trae y con 2 o más opciones. Mismo criterio que
+ * limpiarOpciones en src/lib/vales.ts.
+ */
+function opcionesAElegir(tipo: TipoRow): Partial<Record<(typeof VALES)[number], string[]>> {
+  const out: Partial<Record<(typeof VALES)[number], string[]>> = {}
+  const raw = tipo.opciones_vales ?? {}
+  for (const v of VALES) {
+    if ((tipo[`vales_${v}`] ?? 0) <= 0) continue
+    const lista = raw[v]
+    if (!Array.isArray(lista)) continue
+    const limpia = [...new Set(lista.map(o => String(o).trim()).filter(Boolean))]
+    if (limpia.length >= 2) out[v] = limpia
+  }
+  return out
+}
+
+/**
+ * Una elección por QR para cada vale con opciones, y cada una de la lista.
+ * Devuelve lo que se guarda en eleccion_vales de cada fila, o el error.
+ */
+function validarElecciones(
+  tipo: TipoRow,
+  elecciones: Record<string, string>[] | undefined,
+  totalQr: number,
+): Record<string, string>[] | string {
+  const opciones = opcionesAElegir(tipo)
+  const vales = Object.keys(opciones) as (typeof VALES)[number][]
+  if (vales.length === 0) return Array.from({ length: totalQr }, () => ({}))
+
+  if (!Array.isArray(elecciones) || elecciones.length !== totalQr) {
+    return 'Elegí las opciones de cada entrada'
+  }
+  const out: Record<string, string>[] = []
+  for (const e of elecciones) {
+    const fila: Record<string, string> = {}
+    for (const v of vales) {
+      const elegida = typeof e?.[v] === 'string' ? e[v].trim() : ''
+      if (!opciones[v]!.includes(elegida)) return 'Elegí las opciones de cada entrada'
+      fila[v] = elegida
+    }
+    out.push(fila)
+  }
+  return out
+}
+
 /**
  * Alta de una compra con tipo de entrada. Un pack pide un nombre y genera
  * entradas_por_unidad filas por unidad, todas con ese nombre y su pack_pos.
@@ -373,7 +431,7 @@ async function registrarConTipo(
 
   const { data: tipo } = await admin
     .from('event_ticket_types')
-    .select('id, event_id, nombre, precio, entradas_por_unidad, max_por_compra, estado, activo')
+    .select('id, event_id, nombre, precio, entradas_por_unidad, max_por_compra, estado, activo, vales_comida, vales_bebida, vales_trago, opciones_vales')
     .eq('id', input.ticket_type_id!)
     .eq('event_id', event.id)
     .maybeSingle<TipoRow>()
@@ -432,6 +490,11 @@ async function registrarConTipo(
     }
   }
 
+  const elecciones = validarElecciones(tipo, input.elecciones, cantidad * porUnidad)
+  if (typeof elecciones === 'string') {
+    return { ok: false, status: 400, error: elecciones }
+  }
+
   // El precio sale del tipo en la DB, nunca del body. MP lo pisa después con
   // el recargo (api/mp/preferencia.ts).
   const precios = event.is_paid ? prorratear(tipo.precio, porUnidad) : null
@@ -455,6 +518,7 @@ async function registrarConTipo(
         origen: 'gestion',
         pack_pos: esPack ? p + 1 : null,
         pack_size: esPack ? porUnidad : null,
+        eleccion_vales: elecciones[filas.length],
       })
     }
   }

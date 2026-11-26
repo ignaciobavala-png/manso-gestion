@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { X, Undo2, ScanLine } from 'lucide-react'
+import { X, Undo2, ScanLine, ClipboardList } from 'lucide-react'
 import QrScanner, { OPCIONES_ESCANER } from '../lib/escanerQr'
-import { canjearVale, deshacerCanje, estadoVales, TIPOS_VALE, type EstadoVales, type TipoVale } from '../lib/vales'
+import { canjearVale, deshacerCanje, estadoVales, pedidosVales, TIPOS_VALE, type EstadoVales, type PedidoVale, type TipoVale } from '../lib/vales'
 
 /**
  * Canje de vales en la barra (migración 052). Se escanea el mismo QR de la
@@ -24,6 +24,7 @@ export default function CanjeVales({ eventoActivoId, onClose }: { eventoActivoId
   const [errorCamara, setErrorCamara] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  const [verPedidos, setVerPedidos] = useState(false)
 
   const pararScanner = useCallback(() => {
     scannerRef.current?.stop()
@@ -104,11 +105,25 @@ export default function CanjeVales({ eventoActivoId, onClose }: { eventoActivoId
   return (
     <div className="fixed inset-0 z-[60] bg-black flex flex-col">
       <header className="flex items-center justify-between px-4 py-4 border-b border-zinc-800">
-        <h2 className="text-xl font-bold text-white">Canjear vales</h2>
-        <button onClick={onClose} aria-label="Cerrar" className="p-2 text-gray-400 hover:text-white">
-          <X size={24} />
-        </button>
+        <h2 className="text-xl font-bold text-white">{verPedidos ? 'Pedidos' : 'Canjear vales'}</h2>
+        <div className="flex items-center gap-1">
+          {eventoActivoId && (
+            <button onClick={() => setVerPedidos(v => !v)} aria-pressed={verPedidos}
+              className={`min-h-11 px-3 flex items-center gap-1.5 rounded-xl text-sm font-medium ${verPedidos ? 'bg-terra-600 text-white' : 'text-gray-300 hover:text-white border border-white/20'}`}>
+              <ClipboardList size={18} /> Pedidos
+            </button>
+          )}
+          <button onClick={onClose} aria-label="Cerrar" className="p-2 text-gray-400 hover:text-white">
+            <X size={24} />
+          </button>
+        </div>
       </header>
+
+      {verPedidos && eventoActivoId ? (
+        <div className="flex-1 overflow-y-auto px-4 py-6">
+          <Pedidos eventId={eventoActivoId} />
+        </div>
+      ) : (
 
       <div className="flex-1 overflow-y-auto px-4 py-6 flex flex-col items-center">
         {fase.tipo === 'escaneando' && (
@@ -147,6 +162,57 @@ export default function CanjeVales({ eventoActivoId, onClose }: { eventoActivoId
           />
         )}
       </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Lo que eligió la gente al sacar la entrada, por opción: cuántos se
+ * pidieron y cuántos ya salieron. Es lo que mira la cocina para preparar.
+ */
+function Pedidos({ eventId }: { eventId: string }) {
+  const [filas, setFilas] = useState<PedidoVale[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const cargar = useCallback(() => {
+    pedidosVales(eventId).then(f => { setFilas(f); setError(null) }).catch(e => setError((e as Error).message))
+  }, [eventId])
+
+  useEffect(() => {
+    cargar()
+    const id = setInterval(cargar, 15000)
+    return () => clearInterval(id)
+  }, [cargar])
+
+  if (error) return <p className="text-red-300 text-sm text-center">{error}</p>
+  if (!filas) return <p className="text-gray-400 text-sm text-center mt-10">Cargando…</p>
+  if (filas.length === 0) {
+    return <p className="text-gray-400 text-sm text-center mt-10">Este evento no tiene vales con opciones para elegir, o todavía nadie eligió.</p>
+  }
+
+  return (
+    <div className="w-full max-w-sm mx-auto space-y-6">
+      {TIPOS_VALE.filter(t => filas.some(f => f.tipo === t.tipo)).map(t => (
+        <section key={t.tipo}>
+          <h3 className="text-sm font-semibold text-gray-300 mb-2"><span aria-hidden>{t.emoji}</span> {t.plural.charAt(0).toUpperCase() + t.plural.slice(1)}</h3>
+          <ul className="space-y-2">
+            {filas.filter(f => f.tipo === t.tipo).map(f => {
+              const faltan = Math.max(0, f.pedidos - f.entregados)
+              return (
+                <li key={f.opcion} className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-neutral-900 px-4 py-3">
+                  <span className="text-white text-sm">{f.opcion}</span>
+                  <span className="text-right shrink-0">
+                    <span className="block text-2xl font-bold text-white leading-none">{faltan}</span>
+                    <span className="block text-[11px] text-gray-400">por entregar · {f.entregados}/{f.pedidos}</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+      <p className="text-xs text-gray-500 text-center">Solo cuenta entradas válidas. Se actualiza solo cada 15 segundos.</p>
     </div>
   )
 }
@@ -206,6 +272,9 @@ function Entrada({ estado, entregado, errorAccion, eventoActivoId, ocupado, onEn
         <div className="rounded-2xl border border-green-500/50 bg-green-950/40 p-5 text-center">
           <p className="text-5xl">{valeEntregado.emoji}</p>
           <p className="text-green-200 text-xl font-bold mt-2">Entregá 1 {valeEntregado.singular}</p>
+          {estado.eleccion[valeEntregado.tipo] && (
+            <p className="text-white text-lg font-semibold mt-1">{estado.eleccion[valeEntregado.tipo]}</p>
+          )}
           <button onClick={onDeshacer} disabled={ocupado}
             className="mt-3 inline-flex items-center gap-1.5 text-sm text-gray-300 hover:text-white disabled:opacity-40">
             <Undo2 size={14} /> Deshacer
@@ -233,7 +302,9 @@ function Entrada({ estado, entregado, errorAccion, eventoActivoId, ocupado, onEn
               <span className="text-4xl">{t.emoji}</span>
               <span className="text-left">
                 <span className="block text-xl font-bold capitalize">{t.singular}</span>
-                {t.ayuda && <span className="block text-xs text-gray-400">{t.ayuda}</span>}
+                {estado.eleccion[t.tipo]
+                  ? <span className={`block text-sm font-semibold ${quedan > 0 ? 'text-terra-300' : ''}`}>{estado.eleccion[t.tipo]}</span>
+                  : t.ayuda && <span className="block text-xs text-gray-400">{t.ayuda}</span>}
               </span>
             </span>
             <span className="text-right">

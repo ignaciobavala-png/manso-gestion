@@ -163,11 +163,11 @@ export async function mandar(
     // falla (p. ej. sin la migración 052) el mail sale igual, sin vales.
     supabase
       .from('ticket_registrations')
-      .select('id, vales_comida, vales_bebida, vales_trago')
+      .select('id, vales_comida, vales_bebida, vales_trago, eleccion_vales')
       .in('id', filas.map(f => f.id))
-      .returns<{ id: string; vales_comida: number; vales_bebida: number; vales_trago: number }[]>(),
+      .returns<{ id: string; vales_comida: number; vales_bebida: number; vales_trago: number; eleccion_vales: Record<string, string> | null }[]>(),
   ])
-  const valesPorId = new Map((vales ?? []).map(v => [v.id, { comida: v.vales_comida, bebida: v.vales_bebida, trago: v.vales_trago }]))
+  const valesPorId = new Map((vales ?? []).map(v => [v.id, { comida: v.vales_comida, bebida: v.vales_bebida, trago: v.vales_trago, eleccion: v.eleccion_vales ?? {} }]))
 
   const qrs = await Promise.all(filas.map(f => qrPngBase64(`manso-ticket|${f.token}`)))
 

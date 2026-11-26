@@ -345,6 +345,9 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
                   <div key={v.tipo} className={`rounded-2xl border px-3 py-2 text-center min-w-20 ${quedan > 0 ? 'border-white/20 bg-white/5' : 'border-white/5 opacity-50'}`}>
                     <p className="text-2xl leading-none">{v.emoji}</p>
                     <p className="text-white text-sm font-semibold mt-1">{quedan} {quedan === 1 ? v.singular : v.plural}</p>
+                    {vales.eleccion[v.tipo] && (
+                      <p className="text-[11px] text-terra-300 font-medium leading-tight mt-0.5 max-w-36">{vales.eleccion[v.tipo]}</p>
+                    )}
                     {vales[v.tipo].usados > 0 && (
                       <p className="text-[10px] text-gray-400">{vales[v.tipo].usados} {vales[v.tipo].usados === 1 ? 'usado' : 'usados'} de {vales[v.tipo].total}</p>
                     )}

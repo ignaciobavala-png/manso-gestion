@@ -3,6 +3,7 @@ import { ESTADOS_TIPO, entero, tipoVacio, type EstadoTipo, type TipoDraft } from
 import { TIPOS_VALE } from '../lib/vales'
 
 type CampoVale = keyof Pick<TipoDraft, 'valesComida' | 'valesBebida' | 'valesTrago'>
+type CampoOpciones = keyof Pick<TipoDraft, 'opcionesComida' | 'opcionesBebida' | 'opcionesTrago'>
 
 const CAMPO_VALE: Record<(typeof TIPOS_VALE)[number]['tipo'], CampoVale> = {
   trago: 'valesTrago',
@@ -10,7 +11,15 @@ const CAMPO_VALE: Record<(typeof TIPOS_VALE)[number]['tipo'], CampoVale> = {
   comida: 'valesComida',
 }
 
+const CAMPO_OPCIONES: Record<(typeof TIPOS_VALE)[number]['tipo'], CampoOpciones> = {
+  trago: 'opcionesTrago',
+  bebida: 'opcionesBebida',
+  comida: 'opcionesComida',
+}
+
 const MAX_VALES = 20
+
+const cantOpciones = (v: string) => v.split('\n').filter(l => l.trim()).length
 
 const inputClass =
   'w-full px-3 py-2 bg-neutral-900/80 border border-white/20 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent'
@@ -183,18 +192,35 @@ export default function TiposEntradaEditor({ tipos, onChange }: { tipos: TipoDra
               <p className="text-xs text-gray-400 mb-1.5">
                 Vales por entrada{porUnidad > 1 ? ' (cada QR del pack recibe los suyos)' : ''}
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {TIPOS_VALE.map(v => (
-                  <Contador key={v.tipo} emoji={v.emoji}
-                    etiqueta={v.singular.charAt(0).toUpperCase() + v.singular.slice(1)}
-                    ayuda={v.ayuda}
-                    valor={valeNum(t[CAMPO_VALE[v.tipo]])}
-                    onChange={n => cambiar(t.key, { [CAMPO_VALE[v.tipo]]: String(Math.max(0, Math.min(MAX_VALES, n))) })} />
-                ))}
+              <div className="space-y-2">
+                {TIPOS_VALE.map(v => {
+                  const cantidad = valeNum(t[CAMPO_VALE[v.tipo]])
+                  const opciones = t[CAMPO_OPCIONES[v.tipo]]
+                  const n = cantOpciones(opciones)
+                  return (
+                    <div key={v.tipo}>
+                      <Contador emoji={v.emoji}
+                        etiqueta={v.singular.charAt(0).toUpperCase() + v.singular.slice(1)}
+                        ayuda={n > 0 ? `a elegir entre ${n}` : v.ayuda}
+                        valor={cantidad}
+                        onChange={c => cambiar(t.key, { [CAMPO_VALE[v.tipo]]: String(Math.max(0, Math.min(MAX_VALES, c))) })} />
+                      {cantidad > 0 && (
+                        <label className="block mt-1.5 ml-3 pl-3 border-l border-white/10 text-xs text-gray-400">
+                          Opciones para elegir al sacar la entrada <span className="text-gray-500">(una por línea, opcional)</span>
+                          <textarea value={opciones} rows={Math.max(2, n + 1)}
+                            onChange={e => cambiar(t.key, { [CAMPO_OPCIONES[v.tipo]]: e.target.value })}
+                            placeholder={v.tipo === 'comida' ? 'Ej:\nTacos de cerdo\nTacos veggies' : v.tipo === 'bebida' ? 'Ej:\nGaseosa\nVino\nCerveza' : 'Ej:\nFernet\nGin tonic'}
+                            className={`${inputClass} mt-1 resize-y`} />
+                          {n === 1 && <span className="block text-amber-300/80 mt-1">Con una sola opción no hay nada para elegir: agregá otra o dejalo vacío.</span>}
+                        </label>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
               {t.ocupadas > 0 && (
                 <p className="text-[11px] text-amber-300/80 mt-1">
-                  Cambiar los vales vale para las ventas nuevas: las {t.ocupadas} ya vendidas conservan los que tenían.
+                  Cambiar los vales o sus opciones vale para las ventas nuevas: las {t.ocupadas} ya vendidas conservan lo que tenían.
                 </p>
               )}
             </div>

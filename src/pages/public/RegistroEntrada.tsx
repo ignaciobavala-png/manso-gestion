@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase'
 import PublicLayout from '../../components/PublicLayout'
 import { guardarTickets, tieneTickets, finDelEvento, direccionDelEvento, LS_EMAIL } from '../../lib/entradasStorage'
 import { useCoworkLanding } from '../../hooks/useSeccionPublica'
-import { textoVales, TIPOS_VALE } from '../../lib/vales'
+import { textoVales, TIPOS_VALE, limpiarOpciones, type EleccionVales, type OpcionesVales, type TipoVale } from '../../lib/vales'
 
 interface EventCard {
   id: string
@@ -55,6 +55,8 @@ interface TipoPublico {
   vales_comida: number
   vales_bebida: number
   vales_trago: number
+  /** Opciones para elegir de cada vale (migración 053). Vacío = nada que elegir. */
+  opciones_vales: OpcionesVales
 }
 
 const ETIQUETA_ESTADO: Record<TipoPublico['estado_efectivo'], string> = {
@@ -214,6 +216,8 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   const [capacityInfo, setCapacityInfo] = useState<{ max: number; current: number } | null>(null)
   const [email, setEmail] = useState('')
   const [attendeeNames, setAttendeeNames] = useState<string[]>([''])
+  /** Lo que elige cada QR de los vales con opciones, por índice de QR. */
+  const [elecciones, setElecciones] = useState<EleccionVales[]>([])
   const [instagram, setInstagram] = useState('')
   const [phone, setPhone] = useState('')
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
@@ -319,7 +323,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
       // esa RPC obliga a recrearla, y la usa también la web de Manso Club.
       const { data: valesData } = await supabase
         .from('event_ticket_types')
-        .select('id, vales_comida, vales_bebida, vales_trago')
+        .select('id, vales_comida, vales_bebida, vales_trago, opciones_vales')
         .eq('event_id', data.id)
       const valesPorTipo = new Map((valesData ?? []).map(v => [v.id, v]))
       const lista = ((tiposData ?? []) as TipoPublico[]).map(t => {
@@ -330,6 +334,10 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
           vales_comida: v?.vales_comida ?? 0,
           vales_bebida: v?.vales_bebida ?? 0,
           vales_trago: v?.vales_trago ?? 0,
+          // Sólo las de un vale que el tipo trae: mismo criterio que el servidor.
+          opciones_vales: Object.fromEntries(
+            Object.entries(limpiarOpciones(v?.opciones_vales)).filter(([tipo]) => (v?.[`vales_${tipo as TipoVale}`] ?? 0) > 0)
+          ) as OpcionesVales,
         }
       })
       setTipos(lista)
@@ -380,6 +388,19 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   /** QR que salen de esta compra: un pack x3 son 3. */
   const totalEntradas = conTipos ? cantidad * (tipoSel?.entradas_por_unidad ?? 1) : attendeeCount
   const totalAmount = unidades * ticketPrice
+  /** Vales del tipo elegido que tienen opciones, en el orden de TIPOS_VALE. */
+  const valesAElegir = conTipos && tipoSel
+    ? TIPOS_VALE.filter(v => (tipoSel.opciones_vales[v.tipo]?.length ?? 0) > 0)
+    : []
+  const eleccionesFaltantes = valesAElegir.length > 0 &&
+    Array.from({ length: totalEntradas }, (_, i) => elecciones[i] ?? {})
+      .some(e => valesAElegir.some(v => !e[v.tipo]))
+  const elegir = (qr: number, tipo: TipoVale, opcion: string) =>
+    setElecciones(prev => {
+      const next = [...prev]
+      next[qr] = { ...(next[qr] ?? {}), [tipo]: opcion }
+      return next
+    })
   const nombresFaltantes = conTipos
     ? attendeeNames.slice(0, esPack ? 1 : cantidad).some(n => !n.trim())
     : attendeeCount === 0
@@ -406,6 +427,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
     setTipoId(t.id)
     setCantidad(1)
     ajustarNombres(1)
+    setElecciones([])
   }
 
   const cambiarCantidad = (n: number) => {
@@ -417,11 +439,14 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   /** Campos extra del body cuando el evento tiene tipos. */
   const camposTipo = (validNames: string[]) => {
     if (!conTipos || !tipoSel) return {}
-    const firma = JSON.stringify([tipoSel.id, cantidad, email.trim().toLowerCase(), validNames])
+    const eleccionesQr = valesAElegir.length > 0
+      ? Array.from({ length: totalEntradas }, (_, i) => elecciones[i] ?? {})
+      : undefined
+    const firma = JSON.stringify([tipoSel.id, cantidad, email.trim().toLowerCase(), validNames, eleccionesQr])
     if (orderRef.current?.firma !== firma) {
       orderRef.current = { firma, ref: crypto.randomUUID() }
     }
-    return { ticket_type_id: tipoSel.id, cantidad, order_ref: orderRef.current.ref }
+    return { ticket_type_id: tipoSel.id, cantidad, order_ref: orderRef.current.ref, elecciones: eleccionesQr }
   }
 
   const addAttendee = () => {
@@ -777,6 +802,48 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                 )}
               </div>
 
+              {valesAElegir.length > 0 && (
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-white/70 text-xs font-medium">
+                      {totalEntradas > 1 ? 'Elegí para cada entrada' : 'Elegí lo que querés'}
+                    </p>
+                    <p className="text-gray-400 text-xs mt-0.5">Lo retirás en la barra mostrando tu QR.</p>
+                  </div>
+                  {Array.from({ length: totalEntradas }, (_, qr) => {
+                    const nombre = esPack
+                      ? `QR ${qr + 1} de ${totalEntradas}`
+                      : attendeeNames[qr]?.trim() || `Entrada ${qr + 1}`
+                    return (
+                      <fieldset key={qr} className="rounded-2xl border border-white/15 bg-white/5 p-3 space-y-3">
+                        {totalEntradas > 1 && <legend className="px-1 text-white text-sm font-semibold">{nombre}</legend>}
+                        {valesAElegir.map(v => (
+                          <div key={v.tipo} role="radiogroup" aria-label={`${v.singular} de ${nombre}`}>
+                            <p className="text-xs text-gray-300 mb-1.5"><span aria-hidden>{v.emoji}</span> {v.singular.charAt(0).toUpperCase() + v.singular.slice(1)}</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {tipoSel!.opciones_vales[v.tipo]!.map(op => {
+                                const activa = elecciones[qr]?.[v.tipo] === op
+                                return (
+                                  <button key={op} type="button" role="radio" aria-checked={activa}
+                                    onClick={() => elegir(qr, v.tipo, op)}
+                                    className={`text-left text-xs px-3 py-2 rounded-xl border transition-colors ${
+                                      activa
+                                        ? 'border-terra-400 bg-terra-600/30 text-white'
+                                        : 'border-white/20 bg-white/5 text-gray-300 hover:text-white hover:border-white/40'
+                                    }`}>
+                                    {activa && <Check size={12} className="inline -mt-0.5 mr-1" aria-hidden />}{op}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </fieldset>
+                    )
+                  })}
+                </div>
+              )}
+
               {!conTipos && !activeEvent.one_ticket_per_email && (
                 <button
                   type="button"
@@ -983,7 +1050,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
               ) : (
                 <button
                   type="submit"
-                  disabled={submitting || !email.trim() || nombresFaltantes || (conTipos && tipoSel?.estado_efectivo !== 'en_venta') || (requiereComprobante && !receiptUrl) || (activeEvent.require_instagram && !instagram.trim()) || (activeEvent.require_phone && !phone.trim())}
+                  disabled={submitting || !email.trim() || nombresFaltantes || eleccionesFaltantes || (conTipos && tipoSel?.estado_efectivo !== 'en_venta') || (requiereComprobante && !receiptUrl) || (activeEvent.require_instagram && !instagram.trim()) || (activeEvent.require_phone && !phone.trim())}
                   className="w-full bg-terra-600 hover:bg-terra-500 disabled:bg-white/10 disabled:text-gray-400 text-white font-semibold py-4 rounded-2xl transition-all active:scale-95 text-sm"
                 >
                   {submitting

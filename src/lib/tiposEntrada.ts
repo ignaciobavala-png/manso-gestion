@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { parsearDecimal } from './mercadopago'
+import { limpiarOpciones, type OpcionesVales } from './vales'
 
 /**
  * ABM de tipos de entrada de un evento (migración 039): Early Bird, General,
@@ -28,6 +29,10 @@ export interface TipoDraft {
   valesComida: string
   valesBebida: string
   valesTrago: string
+  /** Opciones para elegir de cada vale, una por línea (migración 053). */
+  opcionesComida: string
+  opcionesBebida: string
+  opcionesTrago: string
   /** Vendidas + reservadas: con ventas no se borra, se desactiva. */
   ocupadas: number
 }
@@ -55,6 +60,9 @@ export function tipoVacio(): TipoDraft {
     valesComida: '0',
     valesBebida: '0',
     valesTrago: '0',
+    opcionesComida: '',
+    opcionesBebida: '',
+    opcionesTrago: '',
     ocupadas: 0,
   }
 }
@@ -63,7 +71,7 @@ export async function cargarTipos(eventId: string): Promise<TipoDraft[]> {
   const [{ data: tipos }, { data: conteos }] = await Promise.all([
     supabase
       .from('event_ticket_types')
-      .select('id, nombre, descripcion, precio, entradas_por_unidad, cupo, max_por_compra, estado, activo, orden, vales_comida, vales_bebida, vales_trago')
+      .select('id, nombre, descripcion, precio, entradas_por_unidad, cupo, max_por_compra, estado, activo, orden, vales_comida, vales_bebida, vales_trago, opciones_vales')
       .eq('event_id', eventId)
       .order('orden')
       .order('created_at'),
@@ -74,22 +82,39 @@ export async function cargarTipos(eventId: string): Promise<TipoDraft[]> {
   ])
 
   const ocupadas = new Map((conteos ?? []).map(c => [c.ticket_type_id, c.vendidas + c.reservadas]))
-  return (tipos ?? []).map(t => ({
-    key: t.id,
-    id: t.id,
-    nombre: t.nombre,
-    descripcion: t.descripcion ?? '',
-    precio: String(Number(t.precio)),
-    entradasPorUnidad: String(t.entradas_por_unidad),
-    cupo: t.cupo === null ? '' : String(t.cupo),
-    maxPorCompra: t.max_por_compra === null ? '' : String(t.max_por_compra),
-    estado: t.estado as EstadoTipo,
-    activo: t.activo,
-    valesComida: String(t.vales_comida ?? 0),
-    valesBebida: String(t.vales_bebida ?? 0),
-    valesTrago: String(t.vales_trago ?? 0),
-    ocupadas: ocupadas.get(t.id) ?? 0,
-  }))
+  return (tipos ?? []).map(t => {
+    const opciones = limpiarOpciones(t.opciones_vales)
+    return {
+      key: t.id,
+      id: t.id,
+      nombre: t.nombre,
+      descripcion: t.descripcion ?? '',
+      precio: String(Number(t.precio)),
+      entradasPorUnidad: String(t.entradas_por_unidad),
+      cupo: t.cupo === null ? '' : String(t.cupo),
+      maxPorCompra: t.max_por_compra === null ? '' : String(t.max_por_compra),
+      estado: t.estado as EstadoTipo,
+      activo: t.activo,
+      valesComida: String(t.vales_comida ?? 0),
+      valesBebida: String(t.vales_bebida ?? 0),
+      valesTrago: String(t.vales_trago ?? 0),
+      opcionesComida: (opciones.comida ?? []).join('\n'),
+      opcionesBebida: (opciones.bebida ?? []).join('\n'),
+      opcionesTrago: (opciones.trago ?? []).join('\n'),
+      ocupadas: ocupadas.get(t.id) ?? 0,
+    }
+  })
+}
+
+/** Las opciones del borrador al formato de la columna. Una lista por vale
+ *  que trae al menos uno; las de un vale en 0 no se guardan. */
+export function opcionesDeTipo(t: TipoDraft): OpcionesVales {
+  const lineas = (v: string) => v.split('\n')
+  const raw: Record<string, string[]> = {}
+  if ((entero(t.valesComida) ?? 0) > 0) raw.comida = lineas(t.opcionesComida)
+  if ((entero(t.valesBebida) ?? 0) > 0) raw.bebida = lineas(t.opcionesBebida)
+  if ((entero(t.valesTrago) ?? 0) > 0) raw.trago = lineas(t.opcionesTrago)
+  return limpiarOpciones(raw)
 }
 
 export const entero = (v: string): number | null => {
@@ -153,6 +178,7 @@ export async function guardarTipos(eventId: string, tipos: TipoDraft[], idsOrigi
     vales_comida: entero(t.valesComida) ?? 0,
     vales_bebida: entero(t.valesBebida) ?? 0,
     vales_trago: entero(t.valesTrago) ?? 0,
+    opciones_vales: opcionesDeTipo(t),
     orden: i,
   }))
 
