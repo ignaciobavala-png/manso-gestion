@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarPlus, MapPin, Ticket } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, MapPin, Share2, Ticket } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
@@ -7,7 +7,7 @@ import PublicLayout from '../../components/PublicLayout'
 import CarnetMiembro, { type Carnet } from '../../components/CarnetMiembro'
 import InstalarApp from '../../components/InstalarApp'
 import { guardarCredencial } from '../../lib/credencialCowork'
-import { TIPOS_VALE, valesPorToken, type ValesDeEntrada } from '../../lib/vales'
+import { TIPOS_VALE, textoVales, valesPorToken, type ValesDeEntrada } from '../../lib/vales'
 import { fechaEntrada, infoEventos, urlMaps, descargarCalendario, guardarTickets, type InfoEvento, LS_END, LS_TICKETS } from '../../lib/entradasStorage'
 
 interface TicketData {
@@ -193,6 +193,7 @@ function getAllStoredGroups(): EventoGuardado[] {
 function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData; isFinished?: boolean; vales?: ValesDeEntrada }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [downloading, setDownloading] = useState(false)
+  const [aviso, setAviso] = useState('')
   // Anulada (Rechazar QR) o sin pago: el lector la rechaza, que no parezca válida.
   const noVale = ticket.estado === 'anulada' || ticket.estado === 'pendiente'
 
@@ -269,6 +270,32 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
     }
   }
 
+  /**
+   * Link a /mi-entrada con SOLO este token (#t=, mismo mecanismo que "Ver en
+   * la app" del mail). Quien lo abre se guarda esa entrada en su teléfono,
+   * con su QR y sus vales; no ve las demás de la compra.
+   */
+  const handleCompartir = async () => {
+    const url = `${window.location.origin}/mi-entrada#t=${encodeURIComponent(ticket.token)}`
+    const conVales = vales ? textoVales({ comida: vales.comida.total, bebida: vales.bebida.total, trago: vales.trago.total }) : ''
+    const texto = `Tu entrada para ${ticket.event_name} (${ticket.name})${conVales ? ` — incluye ${conVales}` : ''}. Abrí el link y mostrá el QR en la puerta:`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `Entrada · ${ticket.event_name}`, text: texto, url })
+      } catch {
+        // Cancelar el menú de compartir no es un error.
+      }
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(`${texto} ${url}`)
+      setAviso('Link copiado: pegalo en WhatsApp')
+    } catch {
+      setAviso(url)
+    }
+    setTimeout(() => setAviso(''), 4000)
+  }
+
   return (
     <div className={`backdrop-blur-md rounded-3xl overflow-hidden border ${isFinished ? 'bg-black/40 border-white/5' : 'bg-black/60 border-white/20'}`}>
       <div className={`h-1 bg-gradient-to-r ${isFinished ? 'from-neutral-700 via-neutral-600 to-neutral-700' : 'from-terra-700 via-terra-500 to-terra-700'}`} />
@@ -339,9 +366,18 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
             disabled={downloading}
             className="relative w-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 text-white font-medium py-2.5 rounded-2xl transition-all active:scale-95 text-sm"
           >
-            {downloading ? 'Generando...' : 'Descargar entrada'}
+            {downloading ? 'Generando...' : 'Descargar'}
           </button>
         </GlowBorder>
+        {!isFinished && !noVale && (
+          <button
+            onClick={handleCompartir}
+            className="flex-1 flex items-center justify-center gap-1.5 bg-neutral-900 hover:bg-neutral-800 border border-white/15 text-white/80 font-medium py-2.5 rounded-2xl transition-all active:scale-95 text-sm"
+          >
+            <Share2 size={15} aria-hidden />
+            Compartir
+          </button>
+        )}
         {ticket.event_start && !isFinished && (
           <button
             onClick={() => descargarCalendario(ticket, `${window.location.origin}/mi-entrada`)}
@@ -352,6 +388,7 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
           </button>
         )}
       </div>
+      {aviso && <p className="px-6 pb-3 -mt-1 text-xs text-terra-300 text-center break-all">{aviso}</p>}
 
       <div className="h-1 bg-gradient-to-r from-terra-700 via-terra-500 to-terra-700" />
     </div>
