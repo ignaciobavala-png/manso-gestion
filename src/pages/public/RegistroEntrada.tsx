@@ -151,27 +151,26 @@ function Cartelera() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4 max-w-lg mx-auto w-full">
+          <div className="grid grid-cols-2 items-start gap-4 max-w-lg mx-auto w-full">
             {events.map(event => (
               <button
                 key={event.id}
                 onClick={() => navigate(event.slug ? `/registro/${event.slug}` : `/registro?event=${event.id}`)}
                 className="group flex flex-col rounded-2xl overflow-hidden border border-white/20 bg-black/40 backdrop-blur-sm hover:border-terra-500/50 transition-all active:scale-95 text-left"
               >
-                <div className="w-full relative" style={{ paddingBottom: '125%' }}>
-                  {event.flyer_url ? (
-                    <img
-                      src={event.flyer_url}
-                      alt={event.name}
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  ) : (
+                {event.flyer_url ? (
+                  <img
+                    src={event.flyer_url}
+                    alt={event.name}
+                    className="block w-full h-auto"
+                  />
+                ) : (
+                  <div className="w-full relative" style={{ paddingBottom: '125%' }}>
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-800/80 gap-2">
                       <Music className="text-white/30" size={38} strokeWidth={1.25} aria-hidden />
                     </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                </div>
+                  </div>
+                )}
 
                 <div className="p-3 space-y-0.5">
                   <p className="text-white font-semibold text-sm leading-tight line-clamp-2 group-hover:text-terra-300 transition-colors">
