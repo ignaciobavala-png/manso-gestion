@@ -1,6 +1,12 @@
 import { ChevronUp, ChevronDown, Plus, X } from 'lucide-react'
 import { ESTADOS_TIPO, entero, tipoVacio, type EstadoTipo, type TipoDraft } from '../lib/tiposEntrada'
 
+const VALES: [keyof Pick<TipoDraft, 'valesComida' | 'valesBebida' | 'valesTrago'>, string][] = [
+  ['valesComida', 'Comida'],
+  ['valesBebida', 'Bebida (sin alcohol)'],
+  ['valesTrago', 'Trago'],
+]
+
 const inputClass =
   'w-full px-3 py-2 bg-neutral-900/80 border border-white/20 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-terra-500 focus:border-transparent'
 
@@ -84,6 +90,28 @@ export default function TiposEntradaEditor({ tipos, onChange }: { tipos: TipoDra
                   onWheel={e => e.currentTarget.blur()}
                   placeholder="Sin tope" className={`${inputClass} mt-1`} />
               </label>
+            </div>
+
+            <div>
+              <p className="text-xs text-gray-400 mb-1">
+                Vales por entrada{porUnidad > 1 ? ' (cada QR del pack recibe los suyos)' : ''}
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {VALES.map(([campo, etiqueta]) => (
+                  <label key={campo} className="text-xs text-gray-400">
+                    {etiqueta}
+                    <input type="number" min="0" max="20" value={t[campo]}
+                      onChange={e => cambiar(t.key, { [campo]: e.target.value })}
+                      onWheel={e => e.currentTarget.blur()}
+                      placeholder="0" className={`${inputClass} mt-1`} />
+                  </label>
+                ))}
+              </div>
+              {t.ocupadas > 0 && (
+                <p className="text-[11px] text-amber-300/80 mt-1">
+                  Cambiar los vales vale para las ventas nuevas: las {t.ocupadas} ya vendidas conservan los que tenían.
+                </p>
+              )}
             </div>
 
             <input type="text" value={t.descripcion}

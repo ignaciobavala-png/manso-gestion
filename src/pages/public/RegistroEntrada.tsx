@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase'
 import PublicLayout from '../../components/PublicLayout'
 import { guardarTickets, tieneTickets, finDelEvento, direccionDelEvento, LS_EMAIL } from '../../lib/entradasStorage'
 import { useCoworkLanding } from '../../hooks/useSeccionPublica'
+import { textoVales, TIPOS_VALE } from '../../lib/vales'
 
 interface EventCard {
   id: string
@@ -50,6 +51,10 @@ interface TipoPublico {
   max_por_compra: number | null
   estado_efectivo: 'en_venta' | 'proximamente' | 'agotado' | 'finalizado'
   disponibles_unidades: number | null
+  /** No vienen de la RPC: se suman leyendo event_ticket_types (migración 052). */
+  vales_comida: number
+  vales_bebida: number
+  vales_trago: number
 }
 
 const ETIQUETA_ESTADO: Record<TipoPublico['estado_efectivo'], string> = {
@@ -310,7 +315,23 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
       }
 
       const { data: tiposData } = await supabase.rpc('web_tipos_entrada', { p_event_id: data.id })
-      const lista = ((tiposData ?? []) as TipoPublico[]).map(t => ({ ...t, precio: Number(t.precio) }))
+      // Los vales van aparte y no en web_tipos_entrada: cambiar lo que devuelve
+      // esa RPC obliga a recrearla, y la usa también la web de Manso Club.
+      const { data: valesData } = await supabase
+        .from('event_ticket_types')
+        .select('id, vales_comida, vales_bebida, vales_trago')
+        .eq('event_id', data.id)
+      const valesPorTipo = new Map((valesData ?? []).map(v => [v.id, v]))
+      const lista = ((tiposData ?? []) as TipoPublico[]).map(t => {
+        const v = valesPorTipo.get(t.id)
+        return {
+          ...t,
+          precio: Number(t.precio),
+          vales_comida: v?.vales_comida ?? 0,
+          vales_bebida: v?.vales_bebida ?? 0,
+          vales_trago: v?.vales_trago ?? 0,
+        }
+      })
       setTipos(lista)
       setTipoId(lista.find(t => t.estado_efectivo === 'en_venta')?.id ?? null)
 
@@ -689,6 +710,15 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                           </span>
                         </span>
                         {t.descripcion && <span className="block text-xs text-gray-400 mt-0.5">{t.descripcion}</span>}
+                        {textoVales({ comida: t.vales_comida, bebida: t.vales_bebida, trago: t.vales_trago }) && (
+                          <span className="flex flex-wrap gap-1.5 mt-1.5">
+                            {TIPOS_VALE.filter(v => t[`vales_${v.tipo}`] > 0).map(v => (
+                              <span key={v.tipo} className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-gray-200">
+                                {v.emoji} {t[`vales_${v.tipo}`]} {t[`vales_${v.tipo}`] === 1 ? v.singular : v.plural}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </button>
                     )
                   })}
@@ -741,6 +771,8 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                 {conTipos && esPack && tipoSel && (
                   <p className="text-gray-400 text-xs">
                     Te llegan {tipoSel.entradas_por_unidad * cantidad} QR a este nombre, uno por persona.
+                    {textoVales({ comida: tipoSel.vales_comida, bebida: tipoSel.vales_bebida, trago: tipoSel.vales_trago }) &&
+                      ` Cada QR trae ${textoVales({ comida: tipoSel.vales_comida, bebida: tipoSel.vales_bebida, trago: tipoSel.vales_trago })}.`}
                   </p>
                 )}
               </div>

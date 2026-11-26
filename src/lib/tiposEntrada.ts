@@ -24,6 +24,10 @@ export interface TipoDraft {
   maxPorCompra: string
   estado: EstadoTipo
   activo: boolean
+  /** Vales que trae cada entrada (cada QR) de este tipo (migración 052). */
+  valesComida: string
+  valesBebida: string
+  valesTrago: string
   /** Vendidas + reservadas: con ventas no se borra, se desactiva. */
   ocupadas: number
 }
@@ -48,6 +52,9 @@ export function tipoVacio(): TipoDraft {
     maxPorCompra: '',
     estado: 'en_venta',
     activo: true,
+    valesComida: '0',
+    valesBebida: '0',
+    valesTrago: '0',
     ocupadas: 0,
   }
 }
@@ -56,7 +63,7 @@ export async function cargarTipos(eventId: string): Promise<TipoDraft[]> {
   const [{ data: tipos }, { data: conteos }] = await Promise.all([
     supabase
       .from('event_ticket_types')
-      .select('id, nombre, descripcion, precio, entradas_por_unidad, cupo, max_por_compra, estado, activo, orden')
+      .select('id, nombre, descripcion, precio, entradas_por_unidad, cupo, max_por_compra, estado, activo, orden, vales_comida, vales_bebida, vales_trago')
       .eq('event_id', eventId)
       .order('orden')
       .order('created_at'),
@@ -78,6 +85,9 @@ export async function cargarTipos(eventId: string): Promise<TipoDraft[]> {
     maxPorCompra: t.max_por_compra === null ? '' : String(t.max_por_compra),
     estado: t.estado as EstadoTipo,
     activo: t.activo,
+    valesComida: String(t.vales_comida ?? 0),
+    valesBebida: String(t.vales_bebida ?? 0),
+    valesTrago: String(t.vales_trago ?? 0),
     ocupadas: ocupadas.get(t.id) ?? 0,
   }))
 }
@@ -102,6 +112,10 @@ export function validarTipos(tipos: TipoDraft[], esPago: boolean): string | null
     if (cupo !== null && (isNaN(cupo) || cupo < 0)) return `${nombre}: el cupo tiene que ser un número entero`
     const max = entero(t.maxPorCompra)
     if (max !== null && (isNaN(max) || max < 1)) return `${nombre}: el máximo por compra tiene que ser 1 o más`
+    for (const v of [t.valesComida, t.valesBebida, t.valesTrago]) {
+      const n = entero(v)
+      if (n !== null && (isNaN(n) || n < 0 || n > 20)) return `${nombre}: los vales tienen que ser un número entre 0 y 20`
+    }
   }
   return null
 }
@@ -136,6 +150,9 @@ export async function guardarTipos(eventId: string, tipos: TipoDraft[], idsOrigi
     max_por_compra: entero(t.maxPorCompra),
     estado: t.estado,
     activo: t.activo,
+    vales_comida: entero(t.valesComida) ?? 0,
+    vales_bebida: entero(t.valesBebida) ?? 0,
+    vales_trago: entero(t.valesTrago) ?? 0,
     orden: i,
   }))
 

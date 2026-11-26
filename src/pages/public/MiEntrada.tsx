@@ -7,6 +7,7 @@ import PublicLayout from '../../components/PublicLayout'
 import CarnetMiembro, { type Carnet } from '../../components/CarnetMiembro'
 import InstalarApp from '../../components/InstalarApp'
 import { guardarCredencial } from '../../lib/credencialCowork'
+import { TIPOS_VALE, valesPorToken, type ValesDeEntrada } from '../../lib/vales'
 import { fechaEntrada, infoEventos, urlMaps, descargarCalendario, guardarTickets, type InfoEvento, LS_END, LS_TICKETS } from '../../lib/entradasStorage'
 
 interface TicketData {
@@ -189,7 +190,7 @@ function getAllStoredGroups(): EventoGuardado[] {
   return events
 }
 
-function TicketCard({ ticket, isFinished = false }: { ticket: TicketData; isFinished?: boolean }) {
+function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData; isFinished?: boolean; vales?: ValesDeEntrada }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [downloading, setDownloading] = useState(false)
   // Anulada (Rechazar QR) o sin pago: el lector la rechaza, que no parezca válida.
@@ -306,6 +307,29 @@ function TicketCard({ ticket, isFinished = false }: { ticket: TicketData; isFini
             {isFinished ? 'Este evento ya finalizó.' : 'Mostrá este QR en la puerta de ingreso.'}
           </p>
         )}
+
+        {vales && !noVale && (
+          <div className="w-full mt-4 pt-4 border-t border-white/10">
+            <p className="text-[10px] tracking-[3px] uppercase text-gray-400 text-center mb-2">tus vales</p>
+            <div className="flex justify-center gap-2 flex-wrap">
+              {TIPOS_VALE.filter(v => vales[v.tipo].total > 0).map(v => {
+                const quedan = Math.max(0, vales[v.tipo].total - vales[v.tipo].usados)
+                return (
+                  <div key={v.tipo} className={`rounded-2xl border px-3 py-2 text-center min-w-20 ${quedan > 0 ? 'border-white/20 bg-white/5' : 'border-white/5 opacity-50'}`}>
+                    <p className="text-2xl leading-none">{v.emoji}</p>
+                    <p className="text-white text-sm font-semibold mt-1">{quedan} {quedan === 1 ? v.singular : v.plural}</p>
+                    {vales[v.tipo].usados > 0 && (
+                      <p className="text-[10px] text-gray-400">{vales[v.tipo].usados} {vales[v.tipo].usados === 1 ? 'usado' : 'usados'} de {vales[v.tipo].total}</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            {!isFinished && (
+              <p className="text-gray-400 text-xs text-center mt-2">Mostrá este mismo QR en la barra para canjearlos.</p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="border-t border-white/5 px-6 py-3 flex gap-2">
@@ -345,6 +369,19 @@ export default function MiEntrada() {
   /** Lo que respondió el reenvío por mail; se ve en las dos pantallas. */
   const [avisoMail, setAvisoMail] = useState('')
   const [carnet, setCarnet] = useState<CarnetConToken | null>(null)
+  /** Vales de cada entrada (migración 052). Sólo con conexión: no se guardan,
+   *  porque cambian a medida que se canjean. */
+  const [vales, setVales] = useState<Map<string, ValesDeEntrada>>(new Map())
+  const tokensVigentes = (grupos ?? []).filter(g => !g.isFinished).flatMap(g => g.tickets.map(t => t.token)).join(',')
+
+  useEffect(() => {
+    if (!tokensVigentes) return
+    let cancelado = false
+    valesPorToken(tokensVigentes.split(',')).then(m => {
+      if (!cancelado && m) setVales(m)
+    })
+    return () => { cancelado = true }
+  }, [tokensVigentes])
 
   useEffect(() => {
     let cancelado = false
@@ -622,7 +659,7 @@ export default function MiEntrada() {
           {(grupos ?? []).map(grupo => (
             <div key={grupo.eventId} className="space-y-5">
               {grupo.tickets.map((ticket, i) => (
-                <TicketCard key={`${ticket.token}-${i}`} ticket={ticket} isFinished={grupo.isFinished} />
+                <TicketCard key={`${ticket.token}-${i}`} ticket={ticket} isFinished={grupo.isFinished} vales={vales.get(ticket.token)} />
               ))}
 
               {/* ?otra=1 es lo que evita que /registro rebote de vuelta acá al

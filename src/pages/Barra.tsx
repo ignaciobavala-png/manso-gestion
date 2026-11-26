@@ -6,6 +6,8 @@ import SinEventoActivo from '../components/SinEventoActivo'
 import AlertModal from '../components/AlertModal'
 import ConfirmModal from '../components/ConfirmModal'
 import Background from '../components/Background'
+import CanjeVales from '../components/CanjeVales'
+import { QrCode } from 'lucide-react'
 
 export default function Barra() {
   const {
@@ -39,6 +41,7 @@ export default function Barra() {
   const [deletingSale, setDeletingSale] = useState(false)
   const [activeCategory, setActiveCategory] = useState<'bebida' | 'comida' | 'otro'>('bebida')
   const [searchQuery, setSearchQuery] = useState('')
+  const [canjeAbierto, setCanjeAbierto] = useState(false)
 
   if (!isInitialized) {
     return (
@@ -228,6 +231,12 @@ export default function Barra() {
 
       <main className="flex flex-col flex-grow">
         <div className="flex flex-col flex-grow bg-black">
+          <div className="px-4 pt-3">
+            <button onClick={() => setCanjeAbierto(true)}
+              className="w-full min-h-12 flex items-center justify-center gap-2 rounded-xl bg-terra-600 hover:bg-terra-700 text-white font-semibold">
+              <QrCode size={20} /> Canjear vales
+            </button>
+          </div>
           {/* Quick Stats */}
           <div className="grid grid-cols-4 gap-2 px-4 py-3 bg-gradient-to-b from-zinc-900/50 to-black border-b border-zinc-800">
             <div className="bg-neutral-900 border border-white/20 rounded-xl px-3 py-2">
@@ -539,6 +548,7 @@ export default function Barra() {
         message={confirmModal.message}
         type="danger"
       />
+      {canjeAbierto && <CanjeVales eventoActivoId={activeEvent.id} onClose={() => setCanjeAbierto(false)} />}
     </div>
   </Background>
   )
