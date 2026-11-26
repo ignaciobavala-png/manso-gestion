@@ -11,6 +11,8 @@ export interface EntradaMail {
   name: string
   /** src de la imagen del QR: cid:<id> en el mail real, data: en la vista previa. */
   qrSrc: string
+  /** Vales que trae este QR (migración 052). Sin vales, no se muestra nada. */
+  vales?: { comida: number; bebida: number; trago: number }
 }
 
 export interface DatosMail {
@@ -63,6 +65,36 @@ export function asuntoMail(d: DatosMail): string {
     : `Tus ${d.entradas.length} entradas para ${d.eventoNombre}`
 }
 
+const VALES_MAIL: { tipo: 'trago' | 'bebida' | 'comida'; emoji: string; singular: string; plural: string }[] = [
+  { tipo: 'trago', emoji: '🍸', singular: 'trago', plural: 'tragos' },
+  { tipo: 'bebida', emoji: '🥤', singular: 'bebida sin alcohol', plural: 'bebidas sin alcohol' },
+  { tipo: 'comida', emoji: '🍔', singular: 'comida', plural: 'comidas' },
+]
+
+/** "🍸 2 tragos · 🥤 1 bebida sin alcohol", o '' si no trae vales. */
+export function textoValesMail(v: EntradaMail['vales']): string {
+  if (!v) return ''
+  return VALES_MAIL
+    .filter(x => v[x.tipo] > 0)
+    .map(x => `${x.emoji} ${v[x.tipo]} ${v[x.tipo] === 1 ? x.singular : x.plural}`)
+    .join(' · ')
+}
+
+function bloqueVales(e: EntradaMail): string {
+  const texto = textoValesMail(e.vales)
+  if (!texto) return ''
+  return `
+  <tr><td style="padding:0 24px 24px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${C.linea};">
+      <tr><td align="center" style="padding:16px 0 0 0;">
+        <p style="margin:0;font-family:${FUENTE};font-size:10px;letter-spacing:3px;text-transform:uppercase;color:${C.gris};">Tus vales</p>
+        <p style="margin:8px 0 0 0;font-family:${FUENTE};font-size:15px;font-weight:600;color:${C.crema};">${esc(texto)}</p>
+        <p style="margin:6px 0 0 0;font-family:${FUENTE};font-size:12px;color:${C.gris};">Canjealos en la barra mostrando este mismo QR.</p>
+      </td></tr>
+    </table>
+  </td></tr>`
+}
+
 function tarjeta(e: EntradaMail, d: DatosMail): string {
   return `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.carbon}" style="background-color:${C.carbon};border-radius:16px;margin:0 0 20px 0;">
@@ -81,7 +113,7 @@ function tarjeta(e: EntradaMail, d: DatosMail): string {
   <tr><td align="center" style="padding:8px 24px 26px 24px;">
     <p style="margin:0;font-family:${FUENTE};font-size:19px;font-weight:700;color:${C.crema};">${esc(e.name)}</p>
     <p style="margin:6px 0 0 0;font-family:${FUENTE};font-size:12px;color:${C.gris};">Mostrá este QR en la puerta.</p>
-  </td></tr>
+  </td></tr>${bloqueVales(e)}
 </table>`
 }
 

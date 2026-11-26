@@ -147,7 +147,7 @@ export async function mandar(
 ): Promise<void> {
   const { email, event_id } = filas[0]
 
-  const [{ data: evento }, { data: venue }] = await Promise.all([
+  const [{ data: evento }, { data: venue }, { data: vales }] = await Promise.all([
     supabase
       .from('events')
       .select('name, start_date, direccion')
@@ -158,7 +158,16 @@ export async function mandar(
       .select('direccion')
       .eq('id', 1)
       .single<{ direccion: string }>(),
+    // Aparte y por id, no en el select de cada llamador: así los tres caminos
+    // (emisión, reenvío, recordatorio) muestran los vales sin tocarlos. Si
+    // falla (p. ej. sin la migración 052) el mail sale igual, sin vales.
+    supabase
+      .from('ticket_registrations')
+      .select('id, vales_comida, vales_bebida, vales_trago')
+      .in('id', filas.map(f => f.id))
+      .returns<{ id: string; vales_comida: number; vales_bebida: number; vales_trago: number }[]>(),
   ])
+  const valesPorId = new Map((vales ?? []).map(v => [v.id, { comida: v.vales_comida, bebida: v.vales_bebida, trago: v.vales_trago }]))
 
   const qrs = await Promise.all(filas.map(f => qrPngBase64(`manso-ticket|${f.token}`)))
 
@@ -168,7 +177,7 @@ export async function mandar(
     direccion: direccionDelEvento(evento?.direccion, venue?.direccion),
     tipo,
     urlMisEntradas: urlMisEntradas(baseUrl, filas.map(f => f.token)),
-    entradas: filas.map((f, i) => ({ name: f.name, qrSrc: `cid:qr-${i}` })),
+    entradas: filas.map((f, i) => ({ name: f.name, qrSrc: `cid:qr-${i}`, vales: valesPorId.get(f.id) })),
   }
 
   const resend = new Resend(apiKey)
