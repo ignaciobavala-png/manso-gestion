@@ -1094,7 +1094,7 @@ function FlyerAmpliable({ src, alt }: { src: string; alt: string }) {
         <img
           src={src}
           alt={alt}
-          className="w-[168px] aspect-[4/5] object-cover rounded-2xl border border-white/20 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)]"
+          className="block w-auto h-auto max-w-[200px] max-h-[240px] rounded-2xl border border-white/20 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)]"
         />
         <span className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-black/60 backdrop-blur flex items-center justify-center text-white/90">
           <Maximize2 size={13} aria-hidden />
