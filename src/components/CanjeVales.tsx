@@ -241,7 +241,9 @@ function Entrada({ estado, entregado, errorAccion, eventoActivoId, ocupado, onEn
 
   const avisos: string[] = []
   if (eventoActivoId && estado.event_id !== eventoActivoId) avisos.push(`Es una entrada de otro evento${estado.evento ? ` (${estado.evento})` : ''}.`)
-  if (estado.vendida && !estado.used_at) avisos.push('Esta entrada todavía no pasó por la puerta.')
+  // Sin ingreso no se entrega nada: el servidor también lo rechaza (migración 054).
+  const sinPuerta = estado.vendida && !estado.used_at
+  const puedeCanjear = estado.vendida && !sinPuerta
 
   return (
     <div className="w-full max-w-sm flex flex-col gap-4">
@@ -257,6 +259,14 @@ function Entrada({ estado, entregado, errorAccion, eventoActivoId, ocupado, onEn
       {!estado.vendida && (
         <div className="rounded-2xl border border-red-500/50 bg-red-950/40 p-4 text-center text-red-200 font-semibold">
           Entrada sin pago verificado o rechazada. No entregar vales.
+        </div>
+      )}
+
+      {sinPuerta && (
+        <div className="rounded-2xl border border-red-500/50 bg-red-950/40 p-5 text-center">
+          <p className="text-4xl mb-1">🚪</p>
+          <p className="text-red-200 text-xl font-bold">Esta entrada no pasó por la puerta</p>
+          <p className="text-red-300/80 text-sm mt-1">No entregar vales. Que la registren primero en la entrada.</p>
         </div>
       )}
 
@@ -282,13 +292,13 @@ function Entrada({ estado, entregado, errorAccion, eventoActivoId, ocupado, onEn
         </div>
       )}
 
-      {estado.vendida && conVales.length === 0 && (
+      {puedeCanjear && conVales.length === 0 && (
         <div className="rounded-2xl border border-white/20 bg-neutral-900 p-5 text-center text-gray-300">
           Esta entrada no trae vales.
         </div>
       )}
 
-      {estado.vendida && conVales.map(t => {
+      {puedeCanjear && conVales.map(t => {
         const { total, usados } = estado.vales[t.tipo]
         const quedan = Math.max(0, total - usados)
         return (
