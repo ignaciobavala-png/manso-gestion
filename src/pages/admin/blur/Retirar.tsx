@@ -125,7 +125,7 @@ export default function Retirar() {
       </main>
 
       <footer className="border-t border-[#fffcdc]/10 px-[3vw] py-[1.6vh] font-mono text-[clamp(14px,1.4vw,24px)] uppercase tracking-[0.2em] text-white/45">
-        Seguí tu pedido en la webapp BLUR · Mostrá tu número en la barra
+        Escuchá tu número · Retirá y pagá en la barra
       </footer>
     </div>
   )
