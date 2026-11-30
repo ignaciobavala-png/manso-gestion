@@ -175,6 +175,13 @@ function App() {
             />
           </Route>
 
+          {/* Links cortos para la noche del festival (se mandan por WhatsApp o
+              van en un cartel): cada uno cae directo en su pantalla, con PIN
+              si hace falta. */}
+          <Route path="/cocina" element={<Navigate to="/admin/blur/cocina" replace />} />
+          <Route path="/comandas" element={<Navigate to="/admin/blur/comandas" replace />} />
+          <Route path="/retirar" element={<Navigate to="/pantalla/retirar" replace />} />
+
           {/* Cualquier otra ruta va a la landing pública */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

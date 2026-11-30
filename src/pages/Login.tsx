@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, Navigate } from 'react-router-dom'
+import { useNavigate, useSearchParams, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Background from '../components/Background'
 
@@ -11,9 +11,14 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const { signIn, session, role } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  // A dónde volver después del PIN. Solo pantallas del panel: un link no puede
+  // mandar a otro sitio.
+  const ir = params.get('ir')
+  const destino = ir && /^\/(admin|pantalla)\/[\w/-]*$/.test(ir) ? ir : null
 
   if (session) {
-    return <Navigate to={role === 'control' ? '/admin/home' : '/admin/barra'} replace />
+    return <Navigate to={destino ?? (role === 'control' ? '/admin/home' : '/admin/barra')} replace />
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -25,7 +30,9 @@ export default function Login() {
 
     const role = await signIn(username.trim(), password)
 
-    if (role === 'control') {
+    if (role && destino) {
+      navigate(destino, { replace: true })
+    } else if (role === 'control') {
       navigate('/admin/home')
     } else if (role === 'empleado') {
       navigate('/admin/barra')
