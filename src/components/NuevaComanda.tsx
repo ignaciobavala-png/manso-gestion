@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase'
 /**
  * Cargar una comanda desde la barra: la persona pide en persona, la barra toca
  * los productos, pone un nombre o seña para llamarla y la manda. La comida va
- * directo a la cocina (blur_comanda_crear, migración 057). Se cobra al entregar.
+ * directo a la cocina (blur_comanda_crear, migración 057). Se cobra antes de
+ * cargarla: la comanda que llega a la cocina ya está paga.
  *
  * Al mandarla muestra el número en grande: es lo que se le dice a la persona.
  */
@@ -111,7 +112,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
           <p className="comanda-entra text-[clamp(96px,30vw,220px)] font-black leading-none tracking-tighter text-white tabular-nums">#{hecha.numero}</p>
           {nombre.trim() && <p className="text-3xl font-bold text-white">{nombre.trim()}</p>}
           <p className="max-w-sm text-base text-white/70">
-            {hecha.cocina ? 'La comida ya está en la pantalla de la cocina. Se cobra al entregar.' : 'Quedó en la columna de la barra. Se cobra al entregar.'}
+            {hecha.cocina ? 'La comida ya está en la pantalla de la cocina.' : 'Quedó en la columna de la barra.'}
           </p>
           <div className="flex w-full max-w-sm flex-col gap-3">
             <button onClick={otra} className="min-h-14 bg-[#f65200] text-lg font-bold uppercase text-black">+ Otra comanda</button>
@@ -203,6 +204,9 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
               </div>
             </div>
             {error && <p role="alert" className="mt-2 bg-red-900/60 px-3 py-2 text-sm text-red-100">{error}</p>}
+            {lineas.length > 0 && (
+              <p className="mt-2 font-mono text-[11px] font-bold uppercase tracking-[0.15em] text-white/60">Cobrá {pesos(total)} antes de mandarla</p>
+            )}
             <button
               onClick={mandar}
               disabled={lineas.length === 0 || enviando}

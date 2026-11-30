@@ -9,12 +9,13 @@ import {
 /**
  * Pantalla de la BARRA. El sistema es interno: la persona pide en persona, la
  * barra carga la comanda ("+ Nueva comanda") y la comida va directo a la
- * cocina. Se cobra al entregar. Tres columnas (en el teléfono, tres pestañas):
+ * cocina. Se cobra al pedir: la comanda que se carga ya está paga. Tres
+ * columnas (en el teléfono, tres pestañas):
  *
  *   En preparación  la cocina la está haciendo (o la barra, si es solo bebida).
  *   En el pase      la cocina la sacó: suena la campana. La barra junta las
  *                   bebidas y llama a la persona ("Listo · llamar").
- *   Para entregar   llamada, esperando que venga. Se cobra y "Cobrado · entregado".
+ *   Para entregar   llamada, esperando que venga. "Entregado" la cierra.
  */
 
 type Columna = 'prep' | 'pase' | 'entregar'
@@ -34,8 +35,6 @@ const NOMBRE_ESTADO: Record<Estado, string> = {
   entregado: 'Entregado',
   cancelado: 'Anulado',
 }
-
-const pesos = (n: number) => '$' + n.toLocaleString('es-AR')
 
 /** Qué dice la comanda sobre su comida, del lado de la barra. */
 function estadoCocina(c: Comanda) {
@@ -127,14 +126,7 @@ export default function Comandas() {
         )
       case 'listo':
         return (
-          <div className="space-y-3">
-            {/* Se cobra al entregar: el monto es lo que más se tiene que ver. */}
-            <div className="flex items-baseline justify-between border-2 border-[#1a1a1a] px-4 py-2">
-              <span className="font-mono text-[12px] font-bold uppercase tracking-[0.18em]">Cobrar</span>
-              <span className="text-4xl font-black tabular-nums tracking-tight">{pesos(c.total)}</span>
-            </div>
-            <Accion onClick={() => hacer(c, 'entregado')}>Cobrado · entregado</Accion>
-          </div>
+          <Accion onClick={() => hacer(c, 'entregado')}>Entregado</Accion>
         )
       default:
         return null
@@ -166,7 +158,7 @@ export default function Comandas() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-32 pt-4">
-      <Cabecera titulo="Comandas · Barra" bajada="Cargá la comanda: la comida va a la cocina y suena cuando sale al pase. Se cobra al entregar." enVivo={enVivo}>
+      <Cabecera titulo="Comandas · Barra" bajada="Cobrá, cargá la comanda y la comida va a la cocina. Suena cuando sale al pase." enVivo={enVivo}>
         <button onClick={() => setNueva(true)} className="hidden items-center gap-2 bg-[#f65200] px-4 py-2.5 font-bold uppercase text-black md:flex">
           <Plus size={20} aria-hidden /> Nueva comanda
         </button>
