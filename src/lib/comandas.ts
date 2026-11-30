@@ -37,6 +37,12 @@ export interface Comanda {
   actualizado_at: string
 }
 
+export type ResultadoMover = 'ok' | 'movido' | 'error'
+
+/** Lo que dice el cartel de abajo cuando un toque no se pudo aplicar. */
+export const textoFallo = (numero: number, r: ResultadoMover) =>
+  r === 'movido' ? `#${numero} ya lo había movido otra persona.` : `No se pudo mover #${numero}: revisá la señal y probá de nuevo.`
+
 const COLUMNAS =
   'id, numero, nombre, items, total, lleva_cocina, estado, creado_at, tomado_at, cocinando_at, cocina_lista_at, listo_at, entregado_at, actualizado_at'
 
@@ -48,8 +54,12 @@ export function useComandas() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [enVivo, setEnVivo] = useState(false)
+  // Cada lectura lleva un número: si una vieja contesta después de una nueva
+  // (señal mala, ráfaga de realtime), se descarta y no pisa datos más frescos.
+  const turno = useRef(0)
 
   const cargar = useCallback(async () => {
+    const mio = ++turno.current
     const desde = new Date(Date.now() - VENTANA_MS).toISOString()
     const { data, error: e } = await supabase
       .from('blur_pedidos')
@@ -57,6 +67,7 @@ export function useComandas() {
       .gte('creado_at', desde)
       .order('creado_at', { ascending: true })
       .limit(800)
+    if (mio !== turno.current) return
     if (e) {
       setError('No se pudieron leer los pedidos. Reintentando…')
     } else {
@@ -84,17 +95,22 @@ export function useComandas() {
     }
   }, [cargar])
 
-  /** Mueve el pedido. Cambia la pantalla al toque y después confirma con la base. */
+  /**
+   * Mueve el pedido. Cambia la pantalla al toque y después confirma con la base.
+   * 'movido': otra persona lo cambió antes; 'error': no hubo respuesta (señal).
+   */
   const mover = useCallback(
-    async (c: Comanda, hacia: Estado): Promise<boolean> => {
+    async (c: Comanda, hacia: Estado): Promise<ResultadoMover> => {
       const antes = c.estado
+      // Una lectura que ya estaba en camino traería el estado viejo: se descarta.
+      turno.current++
       setComandas((prev) => prev.map((x) => (x.id === c.id ? { ...x, estado: hacia, actualizado_at: new Date().toISOString() } : x)))
       const { data, error: e } = await supabase.rpc('blur_pedido_mover', { p_id: c.id, p_desde: antes, p_hacia: hacia })
       if (e || data !== true) {
         await cargar()
-        return false
+        return e ? 'error' : 'movido'
       }
-      return true
+      return 'ok'
     },
     [cargar],
   )
@@ -135,6 +151,9 @@ export function usePantallaEncendida() {
 }
 
 let audio: AudioContext | null = null
+
+/** El sonido ya se habilitó en esta pestaña (sigue valiendo al pasar de Comandas a Cocina). */
+export const sonidoActivo = () => audio?.state === 'running'
 
 /** Habilita el sonido: el navegador lo exige después de un toque. */
 export function activarSonido() {

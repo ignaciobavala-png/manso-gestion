@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { AvisoDeshacer, Accion, Cabecera, LineaItem, Ticket, Vacio, type Deshacer } from '../../../components/Comanda'
 import {
-  useAhora, useCampanaAlLlegar, useComandas, usePantallaEncendida, type Comanda, type Estado,
+  textoFallo, useAhora, useCampanaAlLlegar, useComandas, usePantallaEncendida, type Comanda, type Estado,
 } from '../../../lib/comandas'
 
 /**
@@ -37,12 +37,18 @@ export default function Cocina() {
 
   const hacer = async (c: Comanda, hacia: Estado, texto: string) => {
     const desde = c.estado
-    const ok = await mover(c, hacia)
-    setAviso(
-      ok
-        ? { texto: `#${c.numero} → ${texto}`, accion: () => void mover({ ...c, estado: hacia }, desde) }
-        : { texto: `#${c.numero} ya lo había movido otra persona.` },
-    )
+    const r = await mover(c, hacia)
+    if (r !== 'ok') {
+      setAviso({ texto: textoFallo(c.numero, r) })
+      return
+    }
+    setAviso({
+      texto: `#${c.numero} → ${texto}`,
+      accion: async () => {
+        const vuelta = await mover({ ...c, estado: hacia }, desde)
+        if (vuelta !== 'ok') setAviso({ texto: `No se pudo deshacer: ${textoFallo(c.numero, vuelta)}` })
+      },
+    })
   }
 
   const tarjeta = (c: Comanda) => {
@@ -50,7 +56,7 @@ export default function Cocina() {
     const otras = c.items.filter((i) => !i.cocina).reduce((n, i) => n + i.cantidad, 0)
     const enFuego = c.estado === 'cocinando'
     return (
-      <Ticket key={c.id} c={c} ahora={ahora} desde={c.tomado_at ?? c.creado_at} etiqueta={enFuego ? 'En el fuego' : 'Entrando'}>
+      <Ticket key={c.id} c={c} ahora={ahora} desde={c.tomado_at ?? c.creado_at} etiqueta={enFuego ? 'En el fuego' : 'Entrando'} derecha={c.nombre ?? ''}>
         <ul className="space-y-3">
           {comida.map((i) => <LineaItem key={i.id} i={i} grande />)}
         </ul>

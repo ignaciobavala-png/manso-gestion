@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { AvisoDeshacer, Accion, Cabecera, Grupo, LineaItem, Ticket, Vacio, type Deshacer } from '../../../components/Comanda'
 import {
-  useAhora, useCampanaAlLlegar, useComandas, usePantallaEncendida, type Comanda, type Estado,
+  textoFallo, useAhora, useCampanaAlLlegar, useComandas, usePantallaEncendida, type Comanda, type Estado,
 } from '../../../lib/comandas'
 
 /**
@@ -68,20 +68,33 @@ export default function Comandas() {
     [comandas],
   )
 
-  useCampanaAlLlegar(porColumna.tomar.map((c) => c.id))
+  // Dos momentos en que la barra tiene que levantar la vista: entra un pedido,
+  // y la cocina saca una comida al pase (la clave incluye la hora: si vuelve
+  // al fuego y sale de nuevo, suena otra vez).
+  useCampanaAlLlegar([
+    ...porColumna.tomar.map((c) => c.id),
+    ...porColumna.curso.filter((c) => c.estado === 'cocina_lista').map((c) => `${c.id}@${c.cocina_lista_at}`),
+  ])
 
   const hacer = async (c: Comanda, hacia: Estado) => {
     const desde = c.estado
-    const ok = await mover(c, hacia)
-    if (!ok) {
-      setAviso({ texto: `#${c.numero} ya lo había movido otra persona.` })
+    const r = await mover(c, hacia)
+    if (r !== 'ok') {
+      setAviso({ texto: textoFallo(c.numero, r) })
       return
     }
     setAviso({
       texto: `#${c.numero} → ${NOMBRE_ESTADO[hacia]}`,
-      accion: () => void mover({ ...c, estado: hacia }, desde),
+      accion: async () => {
+        const vuelta = await mover({ ...c, estado: hacia }, desde)
+        if (vuelta !== 'ok') setAviso({ texto: `No se pudo deshacer: ${textoFallo(c.numero, vuelta)}` })
+      },
     })
   }
+
+  /** Por si la cocina no responde (teléfono apagado, sin señal): la barra cierra igual. */
+  const saltearCocina = (c: Comanda) =>
+    window.confirm(`¿Marcar #${c.numero} listo sin esperar a la cocina? Hacelo solo si la comida ya está en el pase.`) && hacer(c, 'listo')
 
   const acciones = (c: Comanda) => {
     switch (c.estado) {
@@ -97,13 +110,16 @@ export default function Comandas() {
           </div>
         )
       case 'preparando':
-        return c.lleva_cocina ? null : (
+      case 'cocinando':
+        return c.lleva_cocina ? (
+          <Accion tono="borde" chico onClick={() => saltearCocina(c)}>
+            La cocina no responde · marcar listo
+          </Accion>
+        ) : (
           <Accion tono="verde" onClick={() => hacer(c, 'listo')}>
             Listo · avisar para retirar
           </Accion>
         )
-      case 'cocinando':
-        return null
       case 'cocina_lista':
         return (
           <Accion tono="verde" onClick={() => hacer(c, 'listo')}>

@@ -85,12 +85,15 @@ async function rpc<T>(fn: string, body: unknown): Promise<T> {
   return (await res.json()) as T
 }
 
+/** Hay una consulta de estado en camino. */
+let enCurso = false
+
 interface PedidosState {
   /** Tokens de los pedidos de este teléfono, el más nuevo primero. Lo único que se guarda. */
   tokens: string[]
   pedidos: Pedido[]
-  /** Número del pedido que acaba de quedar listo: la pantalla lo anuncia hasta que lo cierran. */
-  avisoListo: number | null
+  /** Pedido que acaba de quedar listo (o que se anuló): la pantalla lo anuncia hasta que lo cierran. */
+  aviso: { numero: number; tipo: 'listo' | 'cancelado' } | null
   cerrarAviso: () => void
   crear: (carrito: Record<string, number>, nombre: string) => Promise<Pedido>
   actualizar: () => Promise<void>
@@ -101,8 +104,8 @@ export const usePedidos = create<PedidosState>()(
     (set, get) => ({
       tokens: [],
       pedidos: [],
-      avisoListo: null,
-      cerrarAviso: () => set({ avisoListo: null }),
+      aviso: null,
+      cerrarAviso: () => set({ aviso: null }),
 
       crear: async (carrito, nombre) => {
         const items = Object.entries(carrito).map(([id, cantidad]) => ({ id, cantidad }))
@@ -115,16 +118,29 @@ export const usePedidos = create<PedidosState>()(
       },
 
       actualizar: async () => {
-        const { tokens, pedidos: antes } = get()
-        if (tokens.length === 0) return
-        const filas = await rpc<Pedido[]>('blur_pedidos_por_token', { p_tokens: tokens })
-        const pedidos = filas.map((f) => ({ ...f, total: Number(f.total) }))
-        // Si uno pasó a "listo" desde la última vez, se avisa fuerte.
-        const recien = pedidos.find((p) => p.estado === 'listo' && antes.some((a) => a.token === p.token && a.estado !== 'listo'))
-        set({ pedidos, ...(recien ? { avisoListo: recien.numero } : {}) })
-        if (recien) {
-          vibrar([250, 120, 250, 120, 400])
-          clic()
+        // Con señal mala una consulta puede tardar más que el intervalo: no se
+        // larga otra encima, así una respuesta vieja no pisa a una nueva (y no
+        // vuelve a avisar "listo" dos veces).
+        if (enCurso) return
+        enCurso = true
+        try {
+          const { tokens, pedidos: antes } = get()
+          if (tokens.length === 0) return
+          const filas = await rpc<Pedido[]>('blur_pedidos_por_token', { p_tokens: tokens })
+          const pedidos = filas.map((f) => ({ ...f, total: Number(f.total) }))
+          // Si uno cambió a "listo" o "anulado" desde la última vez, se avisa fuerte.
+          const cambio = (estado: Estado) =>
+            pedidos.find((p) => p.estado === estado && antes.some((a) => a.token === p.token && a.estado !== estado))
+          const listo = cambio('listo')
+          const anulado = listo ? undefined : cambio('cancelado')
+          const aviso = listo ? { numero: listo.numero, tipo: 'listo' as const } : anulado ? { numero: anulado.numero, tipo: 'cancelado' as const } : null
+          set({ pedidos, ...(aviso ? { aviso } : {}) })
+          if (aviso) {
+            vibrar(aviso.tipo === 'listo' ? [250, 120, 250, 120, 400] : [500])
+            clic()
+          }
+        } finally {
+          enCurso = false
         }
       },
     }),
