@@ -22,6 +22,8 @@ export interface Producto {
   precio?: number
   /** URL de la foto del producto; si falta, la carta muestra la ilustración de su categoría. */
   foto?: string
+  /** Pasa por la cocina: la comanda le llega a la cocina además de a la barra. */
+  cocina?: boolean
 }
 
 /** Carta de la barra: BLUR_Carta_de_Barra_Borrador.pdf, con los cambios que pidió Ana. */

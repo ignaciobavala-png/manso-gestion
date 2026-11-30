@@ -23,9 +23,8 @@ export default function BottomNav() {
     ...(enPanel(secciones.cowork) && (role === 'control' || role === 'owner')
       ? [{ path: '/admin/cowork', label: 'Cowork', Icon: Laptop }]
       : []),
-    ...(role === 'control' || role === 'owner'
-      ? [{ path: '/admin/blur', label: 'BLUR', Icon: Waves }]
-      : []),
+    // BLUR para todo el staff: el empleado entra a Comandas y Cocina.
+    { path: '/admin/blur', label: 'BLUR', Icon: Waves },
     ...(role === 'owner'
       ? [
           { path: '/admin/comunidad', label: 'Comunidad', Icon: Users },

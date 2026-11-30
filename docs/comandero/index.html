@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comandero BLUR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500..900&family=Inter:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<!-- Flechas, espacio o clic para avanzar. F: pantalla completa. Ctrl+P: PDF de una slide por hoja. -->
+<div class="escenario" id="escenario">
+
+<!-- 1 · Portada -->
+<section class="slide verde">
+  <div style="position:absolute; left:1160px; top:140px; width:440px; transform:rotate(-7deg);" class="sube">
+    <div class="ticket"><div class="franja f-naranja"><span>Nuevo</span><span>$9.500</span></div>
+      <div class="cuerpo"><p class="num" style="font-size:64px;">#41</p><div class="linea"><p class="cant">2</p><p class="item">Fernet</p></div></div></div>
+  </div>
+  <div style="position:absolute; left:1300px; top:410px; width:440px; transform:rotate(4deg); --i:2;" class="sube">
+    <div class="ticket"><div class="franja f-ambar"><span>Cocinando</span><span>6 min</span></div>
+      <div class="cuerpo"><p class="num" style="font-size:64px;">#42</p><div class="linea"><p class="cant">1</p><p class="item">Empanadas</p></div></div></div>
+  </div>
+  <div style="position:absolute; left:1140px; top:650px; width:440px; transform:rotate(-2deg); --i:4;" class="sube">
+    <div class="ticket listo"><div class="franja f-verde"><span>Para retirar</span><span>Juli</span></div>
+      <div class="cuerpo"><p class="num" style="font-size:64px;">#43</p></div></div>
+  </div>
+  <p class="ceja">BLUR · Manso Gestión</p>
+  <h1 style="margin-top:170px;">Comandero</h1>
+  <p class="bajada" style="max-width:860px;">La persona pide desde la webapp, la barra lo toma, la cocina cocina y el teléfono avisa cuando está listo. El cobro lo hace la financiera con su link.</p>
+  <p class="pie"><span>Rama comandero</span><span>Noviembre 2026</span></p>
+</section>
+
+<!-- 2 · Recorrido -->
+<section class="slide">
+  <p class="ceja">El recorrido</p>
+  <h2>Un pedido pasa por tres pantallas y vuelve al teléfono</h2>
+  <div class="recorrido">
+    <div class="tarjeta sube" style="--i:0;"><p class="chip">Persona</p><h3>Pide en la webapp</h3><p class="estado f-naranja">Nuevo</p></div>
+    <p class="flecha">→</p>
+    <div class="tarjeta sube" style="--i:1;"><p class="chip">Barra</p><h3>Lo toma</h3><p class="estado f-tinta">Preparando</p></div>
+    <p class="flecha">→</p>
+    <div class="tarjeta sube" style="--i:2;"><p class="chip">Cocina</p><h3>Cocina y saca al pase</h3><p class="estado f-ambar">Cocinando</p></div>
+    <p class="flecha">→</p>
+    <div class="tarjeta sube" style="--i:3;"><p class="chip">Barra</p><h3>Avisa</h3><p class="estado f-verde">Listo</p></div>
+    <p class="flecha">→</p>
+    <div class="tarjeta sube" style="--i:4; background:var(--tinta); color:var(--crema);"><p class="chip">Persona</p><h3>Le vibra el teléfono y retira</h3><p class="estado f-gris">Entregado</p></div>
+  </div>
+  <p class="bajada sube" style="--i:6;"><b>La cocina no ve nada hasta que la barra lo toma:</b> ahí se confirma el pago y un pedido falso no hace cocinar a nadie. Sin comida, la barra lo marca listo directo.</p>
+  <p class="pie"><span>Comandero BLUR</span><span>2 / 6</span></p>
+</section>
+
+<!-- 3 · Webapp -->
+<section class="slide naranja">
+  <div style="position:absolute; left:1290px; top:150px;" class="sube">
+    <div class="telefono"><div class="pantalla">
+      <p class="barra-app">BLUR · Barra</p>
+      <div style="padding:24px; display:flex; flex-direction:column; gap:18px;">
+        <div class="ticket borde"><div class="cuerpo">
+          <p class="grupo">Pedido</p><p class="num">#42</p>
+          <p style="font-size:24px; font-weight:700;">Tu comida está en el fuego</p>
+          <div class="pasos"><span class="si"></span><span class="si"></span><span class="si"></span><span></span></div>
+        </div></div>
+        <div class="ticket" style="background:var(--tinta); color:var(--crema); border:4px solid var(--naranja);"><div class="cuerpo">
+          <p class="grupo" style="color:var(--naranja);">Tu pedido está listo</p><p class="num">#42</p>
+          <p style="font-size:24px;">Pasá a buscarlo por la barra.</p>
+        </div></div>
+      </div>
+    </div></div>
+  </div>
+  <p class="ceja">Webapp BLUR · la persona</p>
+  <h2 style="max-width:1050px;">Pide, sigue el ticket y le avisa cuando está listo</h2>
+  <div style="display:flex; flex-direction:column; gap:22px; max-width:1050px;">
+    <div class="linea sube" style="--i:1; align-items:flex-start;"><p class="cant">1</p><p class="bajada" style="color:var(--tinta);">Arma el pedido con la carta real y deja su nombre si quiere. Los precios los pone el servidor.</p></div>
+    <div class="linea sube" style="--i:2; align-items:flex-start;"><p class="cant">2</p><p class="bajada" style="color:var(--tinta);">Recibe un número corto (#42) y ve los pasos: Recibido, Va a cocina, Cocinando, Listo.</p></div>
+    <div class="linea sube" style="--i:3; align-items:flex-start;"><p class="cant">3</p><p class="bajada" style="color:var(--tinta);">Cuando la barra avisa, vibra y baja el cartel “Tu pedido está listo”, en cualquier pestaña de la app.</p></div>
+  </div>
+  <p class="pie"><span>Comandero BLUR</span><span>3 / 6</span></p>
+</section>
+
+<!-- 4 · Barra -->
+<section class="slide noche">
+  <p class="ceja">Gestión · /admin/blur/comandas</p>
+  <h2>La barra: tres columnas, un botón por momento</h2>
+  <div class="columnas" style="grid-template-columns:1fr 1fr 1fr;">
+    <div class="columna">
+      <p class="titulo-col"><span>POR TOMAR</span><span>3</span></p>
+      <div class="ticket sube" style="--i:0;"><div class="franja f-naranja"><span>Nuevo</span><span>$12.400</span></div><div class="cuerpo">
+        <div class="cabeza"><div><p class="num">#44</p><p class="quien">Juli</p></div><p class="espera">1 min</p></div>
+        <div class="linea"><p class="cant">2</p><p class="item">Fernet</p></div>
+        <div class="linea"><p class="cant">1</p><p class="item">Empanadas</p></div>
+        <p class="boton b-naranja">Tomar y mandar a cocina</p>
+      </div></div>
+    </div>
+    <div class="columna">
+      <p class="titulo-col"><span>EN CURSO</span><span>2</span></p>
+      <div class="ticket listo sube" style="--i:2;"><div class="franja f-verde"><span>Comida en el pase</span><span>$9.800</span></div><div class="cuerpo">
+        <div class="cabeza"><div><p class="num">#42</p><p class="quien">Tomi</p></div><p class="espera ambar">9 min</p></div>
+        <div class="linea"><p class="cant">1</p><p class="item">Gin tonic</p></div>
+        <div class="linea"><p class="cant">2</p><p class="item">Pizzeta ✓</p></div>
+        <p class="boton b-verde">Listo · avisar</p>
+      </div></div>
+    </div>
+    <div class="columna">
+      <p class="titulo-col"><span>PARA RETIRAR</span><span>1</span></p>
+      <div class="ticket sube" style="--i:4;"><div class="franja f-verde"><span>Avisado</span><span>$7.500</span></div><div class="cuerpo">
+        <div class="cabeza"><div><p class="num">#40</p><p class="quien">Caro</p></div><p class="espera">2 min</p></div>
+        <div class="linea"><p class="cant">3</p><p class="item">Cerveza rubia</p></div>
+        <p class="boton b-tinta">Entregado</p>
+      </div></div>
+      <p class="texto sube" style="--i:6;">Campana al entrar un pedido, 6 segundos para deshacer y, si dos tocan a la vez, gana el primero.</p>
+    </div>
+  </div>
+  <p class="pie" style="color:var(--crema);"><span>Comandero BLUR</span><span>4 / 6</span></p>
+</section>
+
+<!-- 5 · Cocina -->
+<section class="slide noche">
+  <p class="ceja">Gestión · /admin/blur/cocina</p>
+  <h2>La cocina solo ve comida, lo más viejo primero</h2>
+  <div class="columnas" style="grid-template-columns:1fr 1fr 460px;">
+    <div class="columna">
+      <p class="titulo-col"><span>ENTRANDO</span><span>1</span></p>
+      <div class="ticket sube" style="--i:0;"><div class="franja f-naranja"><span>Entrando</span><span>Juli</span></div><div class="cuerpo">
+        <div class="cabeza"><p class="num">#44</p><p class="espera">1 min</p></div>
+        <div class="linea"><p class="cant">2</p><p class="item" style="font-size:40px;">Empanadas</p></div>
+        <div class="linea"><p class="cant">1</p><p class="item" style="font-size:40px;">Provoleta</p></div>
+        <p class="grupo">+ 2 bebidas de la barra</p>
+        <p class="boton b-naranja">Empezar</p>
+      </div></div>
+    </div>
+    <div class="columna">
+      <p class="titulo-col"><span>EN EL FUEGO</span><span>1</span></p>
+      <div class="ticket sube" style="--i:2;"><div class="franja f-ambar"><span>En el fuego</span><span>Tomi</span></div><div class="cuerpo">
+        <div class="cabeza"><p class="num">#42</p><p class="espera rojo">16 min</p></div>
+        <div class="linea"><p class="cant">2</p><p class="item" style="font-size:40px;">Pizzeta</p></div>
+        <p class="grupo">+ 1 bebida de la barra</p>
+        <p class="boton b-verde">Listo · al pase</p>
+      </div></div>
+    </div>
+    <div class="tarjeta sube" style="--i:4; gap:22px;">
+      <p class="chip">Semáforo de espera</p>
+      <div class="linea"><p class="espera" style="background:var(--crema); color:var(--tinta);">3 min</p><p class="texto">menos de 8</p></div>
+      <div class="linea"><p class="espera ambar">9 min</p><p class="texto">de 8 a 15</p></div>
+      <div class="linea"><p class="espera rojo">16 min</p><p class="texto">más de 15</p></div>
+      <p class="texto">“Listo · al pase” prende la comanda en verde en la barra.</p>
+    </div>
+  </div>
+  <p class="pie" style="color:var(--crema);"><span>Comandero BLUR</span><span>5 / 6</span></p>
+</section>
+
+<!-- 6 · Por dentro y lo que sigue -->
+<section class="slide">
+  <p class="ceja">Por dentro · y lo que sigue</p>
+  <h2>Una tabla, tres funciones y cuatro pendientes</h2>
+  <div class="columnas" style="grid-template-columns:1fr 1fr;">
+    <div class="tarjeta sube" style="--i:0; background:var(--tinta); color:var(--crema);">
+      <p class="chip">Migración 055 · aplicada</p>
+      <p class="mono" style="font-size:28px; font-weight:700;">blur_pedido_crear</p>
+      <p class="texto" style="color:#cfcaa8;">La webapp crea el pedido; valida la carta y calcula el total.</p>
+      <p class="mono" style="font-size:28px; font-weight:700;">blur_pedidos_por_token</p>
+      <p class="texto" style="color:#cfcaa8;">El teléfono consulta solo sus pedidos, con el token que guardó.</p>
+      <p class="mono" style="font-size:28px; font-weight:700;">blur_pedido_mover</p>
+      <p class="texto" style="color:#cfcaa8;">Solo el staff. Mueve si nadie lo movió antes y guarda la hora de cada paso.</p>
+      <p class="texto" style="color:#cfcaa8;">Barra y cocina reciben los cambios al instante (y releen cada 15 s); la webapp pregunta cada 4 s.</p>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+      <div class="tarjeta sube" style="--i:1;"><p class="num" style="font-size:56px;">1</p><h3 style="font-size:32px;">Cargar comida</h3><p class="texto">Con precio y el check “Va a la cocina” en la Carta.</p></div>
+      <div class="tarjeta sube" style="--i:2;"><p class="num" style="font-size:56px;">2</p><h3 style="font-size:32px;">Noche de prueba</h3><p class="texto">Tres teléfonos: cliente, barra y cocina.</p></div>
+      <div class="tarjeta sube" style="--i:3;"><p class="num" style="font-size:56px;">3</p><h3 style="font-size:32px;">Link de pago</h3><p class="texto">¿Se paga antes de mandar o al retirar?</p></div>
+      <div class="tarjeta sube" style="--i:4;"><p class="num" style="font-size:56px;">4</p><h3 style="font-size:32px;">Lector de QR</h3><p class="texto">El ticket ya trae su QR: falta escanearlo para entregar.</p></div>
+    </div>
+  </div>
+  <p class="pie"><span>Comandero BLUR</span><span>6 / 6</span></p>
+</section>
+
+</div>
+
+<nav class="nav" aria-label="Navegación">
+  <button id="ant" aria-label="Anterior">‹</button>
+  <span id="contador">1 / 6</span>
+  <button id="sig" aria-label="Siguiente">›</button>
+</nav>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')]
+  const escenario = document.getElementById('escenario')
+  const contador = document.getElementById('contador')
+  let actual = Math.min(Math.max((parseInt(location.hash.slice(1), 10) || 1) - 1, 0), slides.length - 1)
+
+  function mostrar(i) {
+    actual = Math.min(Math.max(i, 0), slides.length - 1)
+    slides.forEach((s, n) => s.classList.toggle('activa', n === actual))
+    contador.textContent = `${actual + 1} / ${slides.length}`
+    history.replaceState(null, '', `#${actual + 1}`)
+  }
+
+  // El lienzo de 1920×1080 se escala para entrar entero en la ventana.
+  function escalar() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080)
+    escenario.style.transform = `translate(-50%, -50%) scale(${k})`
+  }
+
+  addEventListener('resize', escalar)
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); mostrar(actual + 1) }
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); mostrar(actual - 1) }
+    if (e.key === 'Home') mostrar(0)
+    if (e.key === 'End') mostrar(slides.length - 1)
+    if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  })
+  escenario.addEventListener('click', (e) => mostrar(actual + (e.clientX < innerWidth / 3 ? -1 : 1)))
+  document.getElementById('ant').onclick = () => mostrar(actual - 1)
+  document.getElementById('sig').onclick = () => mostrar(actual + 1)
+
+  escalar()
+  mostrar(actual)
+</script>
+</body>
+</html>

@@ -2,50 +2,20 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { IconoProducto } from '../components/barra/IconoProducto'
 import { Mock, Pagina, Rotulo, Titulo } from '../components/Mock'
-import { MARCA } from '../components/Shell'
 import { Textura } from '../components/Textura'
 import { useCarta } from '../lib/carta'
 import { type Producto } from '../lib/mock'
-import { pesos, useBlur, type Pedido } from '../lib/store'
+import { abierto, leyenda, pasos, usePedidos, type Pedido } from '../lib/pedidos'
+import { pesos, useBlur } from '../lib/store'
 import '../barra.css'
 
-const MONTOS = [10000, 20000, 50000]
-/** La carta borrador no trae precios: sin ellos no hay saldo, carrito ni pedidos que mostrar. */
 const TINTA = '#1a1a1a'
 const CREMA = '#fffcdc'
 
 /** Mismo formato que las entradas de Gestión (`manso-ticket|<token>`), con otro prefijo. */
-const qrDe = (p: Pedido) => `blur-pedido|${p.id}`
-const numero = (p: Pedido) => p.id.slice(0, 6).toUpperCase()
-const producto = (id: string) => useCarta.getState().productos.find((x) => x.id === id)
+const qrDe = (p: Pedido) => `blur-pedido|${p.token}`
 
-/**
- * AVANCE SIMULADO: no hay backend ni lector en la barra, así que el estado de un pedido
- * se deduce del tiempo desde que se creó. Cuando exista el real, esta función se reemplaza
- * por el estado que llegue del servidor y el resto de la pantalla no cambia.
- */
-const PASOS = ['Recibido', 'Preparando', 'Listo para retirar'] as const
-const paso = (p: Pedido, ahora: number) => {
-  const s = (ahora - p.creado) / 1000
-  return s < 8 ? 0 : s < 35 ? 1 : 2
-}
-
-/** Reloj de un segundo, solo mientras haya algún pedido que todavía puede cambiar de estado. */
-function useAhora(pedidos: Pedido[]) {
-  const [ahora, setAhora] = useState(() => Date.now())
-  const activo = pedidos.some((p) => paso(p, ahora) < 2)
-  useEffect(() => {
-    if (!activo) return
-    const t = setInterval(() => setAhora(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [activo])
-  return ahora
-}
-
-const resumen = (p: Pedido) =>
-  Object.entries(p.items)
-    .map(([id, n]) => `${n}× ${producto(id)?.nombre ?? 'Producto'}`)
-    .join(' · ')
+const resumen = (p: Pedido) => p.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(' · ')
 
 function Cantidad({ valor, onMas, onMenos, nombre, grande = false }: { valor: number; onMas: () => void; onMenos: () => void; nombre: string; grande?: boolean }) {
   const caja = grande ? 'h-11 w-11 text-xl' : 'h-9 w-9 text-lg'
@@ -58,62 +28,53 @@ function Cantidad({ valor, onMas, onMenos, nombre, grande = false }: { valor: nu
   )
 }
 
-// Los botones de carga todavía no suman crédito: se muestran pero no hacen nada.
-function Pulsera({ saldo }: { saldo: number }) {
-  return (
-    <section style={{ background: TINTA, color: CREMA }} className="relative overflow-hidden p-4">
-      <div className="flex items-start justify-between">
-        <img src={`${MARCA}logo_1_b.svg`} alt="BLUR" className="h-4 w-auto" />
-        <span className="font-mono text-[11px] uppercase tracking-[0.25em] opacity-70">Barra</span>
-      </div>
-      <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.25em] opacity-70">Tu saldo</p>
-      <p key={saldo} className="barra-pop titulo mt-1 inline-block text-6xl">{pesos(saldo)}</p>
-      <div className="mt-5 grid grid-cols-3 gap-2">
-        {MONTOS.map((m) => (
-          <button key={m} type="button" className="border-2 border-[#fffcdc] py-3 font-mono text-[13px] font-bold">
-            + {pesos(m)}
-          </button>
-        ))}
-      </div>
-      {/* Muescas laterales: la tarjeta se lee como una pulsera o una entrada. */}
-      <span aria-hidden className="absolute -left-2 top-1/2 h-4 w-4 rounded-full bg-[#f65200]" />
-      <span aria-hidden className="absolute -right-2 top-1/2 h-4 w-4 rounded-full bg-[#f65200]" />
-    </section>
-  )
-}
-
-function Pasos({ actual }: { actual: number }) {
+/** Barra de avance: en un pedido listo se pinta en crema sobre tinta. */
+function Pasos({ p, claro = false }: { p: Pedido; claro?: boolean }) {
+  const { textos, actual } = pasos(p)
+  const lleno = claro ? 'bg-[#fffcdc]' : 'bg-[#1a1a1a]'
+  const vacio = claro ? 'bg-[#fffcdc]/25' : 'bg-[#1a1a1a]/20'
+  const enCurso = abierto(p) && actual < textos.length - 1
   return (
     <div>
       <div className="flex gap-1">
-        {PASOS.map((_, i) => (
-          <span key={i} className={`h-1.5 flex-1 ${i <= actual ? 'bg-[#1a1a1a]' : 'bg-[#1a1a1a]/20'}`} />
+        {textos.map((_, i) => (
+          <span key={i} className={`h-1.5 flex-1 ${i < actual ? lleno : i === actual ? `${lleno} ${enCurso ? 'barra-titila' : ''}` : vacio}`} />
         ))}
       </div>
-      <p className="mt-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em]">{PASOS[actual]}</p>
+      <div className="mt-1.5 flex justify-between gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+        {textos.map((t, i) => (
+          <span key={t} className={i === actual ? '' : 'opacity-40'}>{t}</span>
+        ))}
+      </div>
     </div>
   )
 }
 
-/** Un pedido como ticket: datos a la izquierda, borde perforado y el estado a la derecha. */
-function Ticket({ p, ahora, onVer }: { p: Pedido; ahora: number; onVer: () => void }) {
-  const actual = paso(p, ahora)
-  const listo = actual === 2
+/** Un pedido como ticket: datos a la izquierda, borde perforado y el estado a la derecha. Listo, se da vuelta: tinta sobre crema. */
+function Ticket({ p, onVer }: { p: Pedido; onVer: () => void }) {
+  const listo = p.estado === 'listo'
+  const cerrado = !abierto(p)
   return (
-    <li className="relative flex bg-[#fffcdc] text-[#1a1a1a]">
+    <li
+      className={`relative flex ${listo ? 'barra-listo bg-[#1a1a1a] text-[#fffcdc]' : 'bg-[#fffcdc] text-[#1a1a1a]'} ${cerrado ? 'opacity-55' : ''}`}
+    >
       <div className="min-w-0 flex-1 p-4">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#1a1a1a]/70">Pedido</p>
-        <p className="titulo text-4xl">#{numero(p)}</p>
+        <p className={`font-mono text-[11px] font-bold uppercase tracking-[0.2em] ${listo ? 'text-[#f65200]' : 'text-[#1a1a1a]/70'}`}>
+          {listo ? 'Listo · retiralo en la barra' : p.estado === 'entregado' ? 'Retirado' : p.estado === 'cancelado' ? 'Anulado' : 'Pedido'}
+        </p>
+        <p className="titulo text-5xl">#{p.numero}</p>
         <p className="mt-2 text-[14px] leading-snug">{resumen(p)}</p>
-        <p className="mt-1 font-mono text-sm font-bold">{pesos(p.total)}</p>
-        <div className="mt-3"><Pasos actual={actual} /></div>
+        {abierto(p) && <p className="mt-2 text-[14px] font-bold leading-snug">{leyenda(p)}</p>}
+        {abierto(p) && <div className="mt-3"><Pasos p={p} claro={listo} /></div>}
       </div>
-      <div className="relative flex w-24 shrink-0 flex-col items-center justify-center gap-2 border-l-2 border-dashed border-[#1a1a1a]/40 p-3">
+      <div className={`relative flex w-24 shrink-0 flex-col items-center justify-center gap-2 border-l-2 border-dashed p-3 ${listo ? 'border-[#fffcdc]/40' : 'border-[#1a1a1a]/40'}`}>
         <span aria-hidden className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-[#f65200]" />
         <span aria-hidden className="absolute -bottom-2 -left-2 h-4 w-4 rounded-full bg-[#f65200]" />
-        <button onClick={onVer} className={`btn !px-2 !py-3 !text-[12px] !bg-[#1a1a1a] !text-[#fffcdc] ${listo ? 'barra-listo' : ''}`}>
-          {listo ? 'Retirar' : 'Ver QR'}
-        </button>
+        {!cerrado && (
+          <button onClick={onVer} className={`btn !px-2 !py-3 !text-[12px] ${listo ? '!bg-[#f65200] !text-[#1a1a1a]' : '!bg-[#1a1a1a] !text-[#fffcdc]'}`}>
+            {listo ? 'Retirar' : 'Ver'}
+          </button>
+        )}
       </div>
     </li>
   )
@@ -142,15 +103,18 @@ function Tarjeta({ p, cantidad, onMas, onMenos }: { p: Producto; cantidad: numbe
 }
 
 export default function Barra() {
-  const { saldo, carrito, pedidos, cargar, sumar, totalCarrito, confirmar } = useBlur()
-  const ahora = useAhora(pedidos)
+  const { carrito, sumar, totalCarrito } = useBlur()
   const total = totalCarrito()
   const cuenta = Object.values(carrito).reduce((a, n) => a + n, 0)
-  const falta = Math.max(0, total - saldo)
+
+  const pedidos = usePedidos((s) => s.pedidos)
+  const crear = usePedidos((s) => s.crear)
+  // Los abiertos, y de los cerrados solo los dos últimos: la lista no crece toda la noche.
+  const visiblesPedidos = [...pedidos.filter(abierto), ...pedidos.filter((p) => !abierto(p)).slice(0, 2)]
 
   const [cat, setCat] = useState<'Todo' | Producto['categoria']>('Todo')
-  const [abierto, setAbierto] = useState(false)
-  const [verId, setVerId] = useState<string | null>(null)
+  const [abiertoPanel, setAbiertoPanel] = useState(false)
+  const [verToken, setVerToken] = useState<string | null>(null)
 
   const productos = useCarta((s) => s.productos)
   const cargada = useCarta((s) => s.cargada)
@@ -160,22 +124,22 @@ export default function Barra() {
     void cargarCarta()
   }, [cargarCarta])
   const sePide = productos.some((p) => p.precio !== undefined)
-  const estadoCarta = !cargada ? 'Cargando la carta…' : errorCarta ? 'No se pudo cargar la carta' : productos.length === 0 ? 'La carta todavía está vacía' : null
+  const estadoCarta = !cargada ? 'Cargando la carta…' : errorCarta ? 'No se pudo cargar la carta' : productos.length === 0 ? 'La carta todavía está vacía' : !sePide ? 'Carta borrador · todavía sin precios' : null
 
   const categorias = ['Todo', ...new Set(productos.map((p) => p.categoria))] as const
   const visibles = productos.filter((p) => cat === 'Todo' || p.categoria === cat)
-  const verPedido = pedidos.find((p) => p.id === verId) ?? null
+  const verPedido = pedidos.find((p) => p.token === verToken) ?? null
 
   // Con el panel vacío no tiene sentido tenerlo abierto.
   useEffect(() => {
-    if (cuenta === 0) setAbierto(false)
+    if (cuenta === 0) setAbiertoPanel(false)
   }, [cuenta])
 
-  const pagar = () => {
-    const p = confirmar()
-    if (!p) return
-    setAbierto(false)
-    setVerId(p.id)
+  const mandar = async (nombre: string) => {
+    const p = await crear(carrito, nombre)
+    useBlur.setState({ carrito: {} })
+    setAbiertoPanel(false)
+    setVerToken(p.token)
   }
 
   return (
@@ -185,15 +149,13 @@ export default function Barra() {
       <Pagina className={cuenta > 0 ? '!pb-44' : ''}>
         <Rotulo>Pedidos</Rotulo>
         <Titulo className="mt-5">Barra</Titulo>
-        <div className="mt-3"><Mock>{estadoCarta ?? (sePide ? 'Sin cobro real · el avance del pedido es simulado' : 'Carta borrador · todavía sin precios')}</Mock></div>
+        {estadoCarta && <div className="mt-3"><Mock>{estadoCarta}</Mock></div>}
 
-        {sePide && <div className="mt-6"><Pulsera saldo={saldo} /></div>}
-
-        {sePide && pedidos.length > 0 && (
-          <section className="mt-10">
-            <Rotulo>Para retirar</Rotulo>
+        {visiblesPedidos.length > 0 && (
+          <section className="mt-8">
+            <Rotulo>Tus pedidos</Rotulo>
             <ul className="mt-4 space-y-4">
-              {pedidos.map((p) => <Ticket key={p.id} p={p} ahora={ahora} onVer={() => setVerId(p.id)} />)}
+              {visiblesPedidos.map((p) => <Ticket key={p.token} p={p} onVer={() => setVerToken(p.token)} />)}
             </ul>
           </section>
         )}
@@ -236,10 +198,10 @@ export default function Barra() {
 
     {/* Fuera del contenedor con trazos: ese contenedor crea su propio contexto de apilamiento y
         dejaría el panel y el modal (z-50) por debajo de la barra de navegación (z-40). */}
-      {cuenta > 0 && !abierto && (
+      {cuenta > 0 && !abiertoPanel && (
         <div className="fixed inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom,0px))] z-30 p-3">
           <button
-            onClick={() => setAbierto(true)}
+            onClick={() => setAbiertoPanel(true)}
             style={{ background: TINTA, color: CREMA }}
             className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 shadow-[0_6px_0_0_rgba(0,0,0,0.25)] active:translate-y-px"
           >
@@ -252,14 +214,11 @@ export default function Barra() {
         </div>
       )}
 
-      {abierto && (
-        <PanelPedido
-          carrito={carrito} total={total} saldo={saldo} falta={falta}
-          onSumar={sumar} onCargar={cargar} onPagar={pagar} onCerrar={() => setAbierto(false)}
-        />
+      {abiertoPanel && (
+        <PanelPedido carrito={carrito} total={total} onSumar={sumar} onMandar={mandar} onCerrar={() => setAbiertoPanel(false)} />
       )}
 
-      {verPedido && <ModalQr pedido={verPedido} ahora={ahora} onCerrar={() => setVerId(null)} />}
+      {verPedido && <ModalPedido pedido={verPedido} onCerrar={() => setVerToken(null)} />}
     </>
   )
 }
@@ -272,15 +231,38 @@ function useEscape(onCerrar: () => void) {
   }, [onCerrar])
 }
 
+const ERRORES: Record<string, string> = {
+  producto_no_disponible: 'Algo de tu pedido se terminó. Sacalo y probá de nuevo.',
+  cantidad_invalida: 'Hasta 20 de cada cosa por pedido.',
+  pedido_vacio: 'El pedido está vacío.',
+}
+
 function PanelPedido({
-  carrito, total, saldo, falta, onSumar, onCargar, onPagar, onCerrar,
+  carrito, total, onSumar, onMandar, onCerrar,
 }: {
-  carrito: Record<string, number>; total: number; saldo: number; falta: number
-  onSumar: (id: string, d: number) => void; onCargar: (m: number) => void; onPagar: () => void; onCerrar: () => void
+  carrito: Record<string, number>; total: number
+  onSumar: (id: string, d: number) => void; onMandar: (nombre: string) => Promise<void>; onCerrar: () => void
 }) {
   useEscape(onCerrar)
-  // Lo que falta, redondeado hacia arriba al mil: nadie carga $1.250.
-  const aCargar = Math.ceil(falta / 1000) * 1000
+  const [nombre, setNombre] = useState(() => localStorage.getItem('blur-nombre-pedido') ?? '')
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState('')
+  const productos = useCarta((s) => s.productos)
+  const llevaCocina = Object.keys(carrito).some((id) => productos.find((p) => p.id === id)?.cocina)
+
+  const mandar = async () => {
+    setEnviando(true)
+    setError('')
+    try {
+      localStorage.setItem('blur-nombre-pedido', nombre.trim())
+      await onMandar(nombre.trim())
+    } catch (e) {
+      const m = e instanceof Error ? e.message : ''
+      setError(ERRORES[m] ?? 'No se pudo mandar. Revisá la señal y probá de nuevo.')
+      setEnviando(false)
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Tu pedido">
       <button aria-label="Cerrar" onClick={onCerrar} className="barra-vela absolute inset-0 bg-black/55" />
@@ -293,7 +275,7 @@ function PanelPedido({
 
           <ul className="mt-4">
             {Object.entries(carrito).map(([id, n]) => {
-              const p = producto(id)
+              const p = productos.find((x) => x.id === id)
               if (!p) return null
               return (
                 <li key={id} className="flex items-center gap-3 border-t border-[#1a1a1a]/25 py-3">
@@ -312,50 +294,61 @@ function PanelPedido({
             <span className="font-mono text-[12px] uppercase tracking-[0.2em]">Total</span>
             <span className="titulo text-4xl">{pesos(total)}</span>
           </div>
-          <p className="mt-1 text-right font-mono text-xs text-[#1a1a1a]/70">Tu saldo: {pesos(saldo)}</p>
 
-          {falta > 0 ? (
-            <div className="mt-4 border-2 border-[#1a1a1a] p-3">
-              <p className="font-bold">Te faltan {pesos(falta)}</p>
-              <button onClick={() => onCargar(aCargar)} className="btn mt-3 w-full !bg-[#1a1a1a] !text-[#fffcdc]">
-                Cargar {pesos(aCargar)}
-              </button>
-            </div>
-          ) : (
-            <button onClick={onPagar} className="btn mt-4 w-full !bg-[#1a1a1a] !py-4 !text-[#fffcdc]">
-              Confirmar y generar QR
-            </button>
-          )}
+          <label className="mt-5 block">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em]">Tu nombre · para llamarte</span>
+            <input
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value.slice(0, 40))}
+              placeholder="Opcional"
+              autoComplete="given-name"
+              className="mt-1.5 w-full border-2 border-[#1a1a1a] bg-transparent px-3 py-3 text-[16px] outline-none placeholder:text-[#1a1a1a]/40"
+            />
+          </label>
+
+          <p className="mt-4 text-[14px] leading-snug">
+            {llevaCocina
+              ? 'La barra toma tu pedido y pasa la comida a la cocina. Te avisamos acá cuando esté listo para retirar.'
+              : 'La barra toma tu pedido y te avisamos acá cuando esté listo para retirar.'}
+          </p>
+          {error && <p role="alert" className="mt-3 border-2 border-[#1a1a1a] bg-[#f65200] p-3 font-bold">{error}</p>}
+
+          <button onClick={mandar} disabled={enviando} className="btn mt-4 w-full !bg-[#1a1a1a] !py-4 !text-[#fffcdc]">
+            {enviando ? 'Mandando…' : 'Mandar pedido'}
+          </button>
         </div>
       </div>
     </div>
   )
 }
 
-function ModalQr({ pedido, ahora, onCerrar }: { pedido: Pedido; ahora: number; onCerrar: () => void }) {
+function ModalPedido({ pedido, onCerrar }: { pedido: Pedido; onCerrar: () => void }) {
   useEscape(onCerrar)
   const [src, setSrc] = useState('')
-  const actual = paso(pedido, ahora)
+  const listo = pedido.estado === 'listo'
   useEffect(() => {
     QRCode.toDataURL(qrDe(pedido), { margin: 1, width: 480, color: { dark: TINTA, light: CREMA } }).then(setSrc)
   }, [pedido])
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-label={`Pedido ${numero(pedido)}`}>
+    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-label={`Pedido ${pedido.numero}`}>
       <button aria-label="Cerrar" onClick={onCerrar} className="barra-vela fixed inset-0 bg-black/60" />
       <div className="relative flex min-h-full items-center justify-center p-5">
         <div className="barra-sube relative w-full max-w-xs bg-[#fffcdc] p-5 text-[#1a1a1a]">
           <span aria-hidden className="absolute -left-2 top-[57%] h-4 w-4 rounded-full bg-[#f65200]" />
           <span aria-hidden className="absolute -right-2 top-[57%] h-4 w-4 rounded-full bg-[#f65200]" />
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#1a1a1a]/70">
-            {actual === 2 ? 'Retiralo en la barra' : 'Tu pedido'}
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#1a1a1a]/70">
+            {listo ? 'Mostralo en la barra' : 'Tu pedido'}
           </p>
-          <p className="titulo mt-1 text-5xl">#{numero(pedido)}</p>
+          {/* El número es lo que se canta en la barra: lo más grande de la pantalla. */}
+          <p className="titulo mt-1 text-7xl">#{pedido.numero}</p>
+          {pedido.nombre && <p className="mt-1 text-lg font-bold">{pedido.nombre}</p>}
           {src ? <img src={src} alt="QR del pedido" className="mt-4 w-full" /> : <div className="mt-4 aspect-square bg-[#1a1a1a]/10" />}
           <div className="mt-4 border-t-2 border-dashed border-[#1a1a1a]/40 pt-4">
             <p className="text-[14px] leading-snug">{resumen(pedido)}</p>
             <p className="mt-1 font-mono text-sm font-bold">{pesos(pedido.total)}</p>
-            <div className="mt-3"><Pasos actual={actual} /></div>
+            <p className="mt-3 text-[14px] font-bold">{leyenda(pedido)}</p>
+            {abierto(pedido) && <div className="mt-3"><Pasos p={pedido} /></div>}
           </div>
           <button onClick={onCerrar} className="btn mt-5 w-full !bg-[#1a1a1a] !text-[#fffcdc]">Cerrar</button>
         </div>

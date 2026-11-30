@@ -1,0 +1,127 @@
+/* Comandero BLUR — presentación. Crema y tinta como un ticket, naranja y verde de la marca. */
+:root {
+  --crema: #fffcdc;
+  --crema-2: #f3eec8;
+  --tinta: #1a1a1a;
+  --suave: #4a463a;
+  --naranja: #f65200;
+  --verde-blur: #003009;
+  --verde: #2fbf5b;
+  --ambar: #f2b705;
+  --rojo: #d6281b;
+  --noche: #14130f;
+  --display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --texto: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Space Mono', 'Courier New', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #0b0b09; overflow: hidden; font-family: var(--texto); }
+
+/* Lienzo fijo de 1920×1080 que se escala a la ventana (ver index.html). */
+.escenario { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; }
+
+.slide {
+  position: absolute; inset: 0;
+  padding: 112px 128px 150px;
+  display: flex; flex-direction: column; gap: 40px;
+  background: var(--crema); color: var(--tinta);
+  opacity: 0; visibility: hidden;
+  transition: opacity 350ms ease, visibility 0s 350ms;
+}
+.slide.activa { opacity: 1; visibility: visible; transition: opacity 350ms ease; }
+.slide.noche { background: var(--noche); color: var(--crema); }
+.slide.verde { background: var(--verde-blur); color: var(--crema); }
+.slide.naranja { background: var(--naranja); }
+
+/* Tipografía: 180 / 80 / 40 / 30 / 24 */
+.ceja { font: 700 24px var(--mono); letter-spacing: 4px; text-transform: uppercase; color: var(--naranja); }
+.naranja .ceja { color: var(--tinta); }
+h1 { font: 900 180px/0.9 var(--display); letter-spacing: -6px; }
+h2 { font: 800 80px/0.98 var(--display); letter-spacing: -3px; max-width: 1500px; }
+h3 { font: 800 40px/1.05 var(--display); letter-spacing: -1px; }
+.bajada { font-size: 30px; line-height: 1.4; color: var(--suave); max-width: 1150px; }
+.noche .bajada, .verde .bajada { color: #d9d4b4; }
+.texto { font-size: 26px; line-height: 1.4; color: var(--suave); }
+.noche .texto { color: #cfcaa8; }
+.mono { font-family: var(--mono); }
+
+.pie {
+  position: absolute; left: 128px; right: 128px; bottom: 56px;
+  display: flex; justify-content: space-between;
+  font: 24px var(--mono); letter-spacing: 2px; text-transform: uppercase; opacity: 0.5;
+}
+
+/* La comanda */
+.ticket { background: var(--crema); color: var(--tinta); border-radius: 20px; overflow: hidden; box-shadow: 0 24px 48px rgba(0,0,0,.35); }
+.ticket.borde { box-shadow: 0 12px 0 rgba(26,26,26,.12); border: 3px solid var(--tinta); }
+.ticket.listo { box-shadow: 0 0 0 8px var(--verde), 0 24px 48px rgba(0,0,0,.35); }
+.franja { display: flex; justify-content: space-between; padding: 12px 24px; font: 700 24px var(--mono); letter-spacing: 3px; text-transform: uppercase; }
+.f-naranja { background: var(--naranja); }
+.f-tinta { background: var(--tinta); color: var(--crema); }
+.f-ambar { background: var(--ambar); }
+.f-verde { background: var(--verde); }
+.f-gris { background: #8a8778; color: var(--crema); }
+.cuerpo { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
+.cabeza { display: flex; justify-content: space-between; align-items: flex-start; }
+.num { font: 900 88px/0.9 var(--display); letter-spacing: -3px; font-variant-numeric: tabular-nums; }
+.quien { font-size: 30px; font-weight: 700; }
+.espera { font: 700 26px var(--mono); padding: 4px 12px; border-radius: 10px; background: rgba(26,26,26,.1); }
+.espera.ambar { background: var(--ambar); }
+.espera.rojo { background: var(--rojo); color: var(--crema); }
+.linea { display: flex; align-items: center; gap: 16px; }
+.cant { font: 700 28px var(--mono); background: var(--tinta); color: var(--crema); border-radius: 10px; min-width: 56px; padding: 2px 10px; text-align: center; }
+.item { font-size: 30px; font-weight: 700; letter-spacing: -.5px; }
+.grupo { font: 700 22px var(--mono); letter-spacing: 3px; text-transform: uppercase; color: #6e6a5a; }
+.boton { font-size: 26px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; text-align: center; border-radius: 14px; padding: 16px 20px; }
+.b-naranja { background: var(--naranja); }
+.b-verde { background: var(--verde); }
+.b-tinta { background: var(--tinta); color: var(--crema); }
+
+/* Columnas de las pantallas del staff */
+.columnas { display: grid; gap: 32px; }
+.columna { display: flex; flex-direction: column; gap: 18px; }
+.titulo-col { display: flex; justify-content: space-between; border-bottom: 2px solid rgba(255,252,220,.2); padding-bottom: 10px; font: 700 26px var(--mono); }
+
+/* Tarjetas de texto */
+.tarjeta { background: var(--crema-2); border-radius: 20px; padding: 32px; display: flex; flex-direction: column; gap: 14px; }
+.noche .tarjeta { background: #24221b; }
+.verde .tarjeta { background: #0d4219; }
+.chip { font: 700 24px var(--mono); letter-spacing: 2px; text-transform: uppercase; color: var(--naranja); }
+.estado { display: inline-block; align-self: flex-start; font: 700 22px var(--mono); letter-spacing: 2px; text-transform: uppercase; border-radius: 10px; padding: 8px 14px; }
+
+/* Recorrido */
+.recorrido { display: flex; align-items: stretch; gap: 14px; }
+.recorrido .tarjeta { flex: 1; padding: 28px; }
+.flecha { align-self: center; font: 700 40px var(--display); color: var(--naranja); }
+
+/* Teléfono dibujado */
+.telefono { width: 440px; height: 800px; background: var(--tinta); border-radius: 58px; padding: 18px; box-shadow: 0 40px 80px rgba(0,0,0,.35); }
+.pantalla { height: 100%; background: var(--naranja); border-radius: 42px; overflow: hidden; display: flex; flex-direction: column; }
+.barra-app { background: var(--verde-blur); color: var(--crema); font: 700 22px var(--mono); letter-spacing: 2px; padding: 26px 26px 14px; }
+
+.pasos { display: flex; gap: 8px; }
+.pasos span { flex: 1; height: 12px; background: rgba(26,26,26,.2); }
+.pasos span.si { background: var(--tinta); }
+.pasos-txt { display: flex; justify-content: space-between; font: 700 20px var(--mono); text-transform: uppercase; }
+.pasos-txt span { opacity: .45; }
+.pasos-txt span.si { opacity: 1; }
+
+/* Entrada escalonada al llegar a cada slide */
+@keyframes sube { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.slide.activa .sube { animation: sube 520ms cubic-bezier(.2,.9,.3,1) both; animation-delay: calc(var(--i, 0) * 110ms); }
+@media (prefers-reduced-motion: reduce) { .slide.activa .sube { animation: none; } .slide { transition: none; } }
+
+/* Navegación */
+.nav { position: fixed; right: 20px; bottom: 16px; display: flex; gap: 10px; align-items: center; font: 14px var(--mono); color: #bbb; z-index: 10; }
+.nav button { background: #222; color: #eee; border: 1px solid #444; border-radius: 8px; width: 40px; height: 36px; font-size: 18px; cursor: pointer; }
+.nav button:hover { background: #333; }
+
+/* Imprimir / PDF: una slide por hoja. */
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { overflow: visible; height: auto; background: none; }
+  .escenario { position: static; transform: none !important; }
+  .slide { position: relative; opacity: 1; visibility: visible; width: 1920px; height: 1080px; page-break-after: always; }
+  .nav { display: none; }
+}

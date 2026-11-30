@@ -3,13 +3,6 @@ import { persist } from 'zustand/middleware'
 import { FOTOS_POR_PERSONA } from './mock'
 import { useCarta } from './carta'
 
-export interface Pedido {
-  id: string
-  items: Record<string, number>
-  total: number
-  creado: number
-}
-
 /**
  * Un fotograma ya expuesto. No guarda la foto (nadie la ve): solo con qué película
  * se sacó y dos colores promedio (arriba / abajo) para pintar la imagen latente
@@ -21,9 +14,7 @@ export interface Frame {
 }
 
 interface State {
-  saldo: number
   carrito: Record<string, number>
-  pedidos: Pedido[]
   fotosSacadas: number
   /** Película cargada en el rollo; null = todavía no eligió. */
   pelicula: string | null
@@ -41,10 +32,8 @@ interface State {
   pedirActivacion: () => void
   cargarPelicula: (id: string) => void
   cambiarPelicula: (id: string) => void
-  cargar: (monto: number) => void
   sumar: (id: string, delta: number) => void
   totalCarrito: () => number
-  confirmar: () => Pedido | null
   fotoSacada: (frame: Frame) => void
   rolloLleno: () => void
 }
@@ -52,9 +41,7 @@ interface State {
 export const useBlur = create<State>()(
   persist(
     (set, get) => ({
-      saldo: 0,
       carrito: {},
-      pedidos: [],
       fotosSacadas: 0,
       pelicula: null,
       cambioUsado: false,
@@ -67,7 +54,6 @@ export const useBlur = create<State>()(
       pedirActivacion: () => set({ rolloActivado: false, exigeActivar: true }),
       cargarPelicula: (id) => set({ pelicula: id }),
       cambiarPelicula: (id) => set((s) => (s.cambioUsado ? s : { pelicula: id, cambioUsado: true })),
-      cargar: (monto) => set((s) => ({ saldo: s.saldo + monto })),
       sumar: (id, delta) =>
         set((s) => {
           const n = Math.max(0, (s.carrito[id] ?? 0) + delta)
@@ -81,24 +67,14 @@ export const useBlur = create<State>()(
           (t, [id, n]) => t + (useCarta.getState().productos.find((p) => p.id === id)?.precio ?? 0) * n,
           0,
         ),
-      confirmar: () => {
-        const { carrito, saldo, totalCarrito } = get()
-        const total = totalCarrito()
-        if (total === 0 || total > saldo) return null
-        const pedido: Pedido = { id: crypto.randomUUID(), items: carrito, total, creado: Date.now() }
-        set((s) => ({ saldo: s.saldo - total, carrito: {}, pedidos: [pedido, ...s.pedidos] }))
-        return pedido
-      },
       fotoSacada: (frame) =>
         set((s) => ({ fotosSacadas: s.fotosSacadas + 1, tira: [...s.tira, frame] })),
       rolloLleno: () => set({ fotosSacadas: FOTOS_POR_PERSONA }),
     }),
     {
       name: 'blur-app',
-      // Solo datos de la persona; el carrito en curso no hace falta guardarlo.
+      // Solo datos de la persona; el carrito en curso no hace falta guardarlo. Los pedidos viven en lib/pedidos.ts.
       partialize: (s) => ({
-        saldo: s.saldo,
-        pedidos: s.pedidos,
         fotosSacadas: s.fotosSacadas,
         pelicula: s.pelicula,
         cambioUsado: s.cambioUsado,

@@ -19,6 +19,7 @@ interface Producto {
   foto: string | null
   orden: number
   activo: boolean
+  va_a_cocina: boolean
 }
 
 type Borrador = {
@@ -31,6 +32,7 @@ type Borrador = {
   precio: string
   orden: string
   activo: boolean
+  va_a_cocina: boolean
 }
 
 const VIDRIO = 'bg-neutral-900/95 backdrop-blur-md border border-white/15 shadow-lg shadow-black/40'
@@ -48,6 +50,7 @@ const vacio = (): Borrador => ({
   precio: '',
   orden: '0',
   activo: true,
+  va_a_cocina: false,
 })
 
 /** Precio escrito como en Argentina: "1500", "1.500" o "1500,50". Vacío = sin precio. */
@@ -75,7 +78,7 @@ export default function Barra() {
   const cargar = async () => {
     const { data, error: e } = await supabase
       .from('blur_carta_productos')
-      .select('id, nombre, categoria, descripcion, etiqueta, vacante, precio, foto, orden, activo')
+      .select('id, nombre, categoria, descripcion, etiqueta, vacante, precio, foto, orden, activo, va_a_cocina')
       .order('categoria')
       .order('orden')
       .order('nombre')
@@ -127,6 +130,7 @@ export default function Barra() {
       precio: p.precio === null ? '' : String(p.precio).replace('.', ','),
       orden: String(p.orden),
       activo: p.activo,
+      va_a_cocina: p.va_a_cocina,
     })
   }
 
@@ -158,6 +162,7 @@ export default function Barra() {
       precio,
       orden,
       activo: borrador.activo,
+      va_a_cocina: borrador.va_a_cocina,
     }
 
     setGuardando(true)
@@ -234,7 +239,7 @@ export default function Barra() {
                 className={CAMPO}
                 list="blur-categorias"
                 value={borrador.categoria}
-                onChange={(e) => setBorrador({ ...borrador, categoria: e.target.value })}
+                onChange={(e) => setBorrador({ ...borrador, categoria: e.target.value, ...(borrador.id === null && /^comida/i.test(e.target.value) ? { va_a_cocina: true } : {}) })}
               />
               <datalist id="blur-categorias">
                 {categorias.map((c) => (
@@ -277,6 +282,10 @@ export default function Barra() {
               <label className="flex items-center gap-2 text-sm text-white">
                 <input type="checkbox" checked={borrador.vacante} onChange={(e) => setBorrador({ ...borrador, vacante: e.target.checked })} />
                 Lugar reservado (sin pedido)
+              </label>
+              <label className="flex items-center gap-2 text-sm text-white">
+                <input type="checkbox" checked={borrador.va_a_cocina} onChange={(e) => setBorrador({ ...borrador, va_a_cocina: e.target.checked })} />
+                Va a la cocina (sale en la pantalla de Cocina)
               </label>
             </div>
           </div>
@@ -328,6 +337,7 @@ export default function Barra() {
                         {p.nombre}
                         {p.etiqueta && <span className="ml-2 text-[11px] text-terra-400">{p.etiqueta}</span>}
                         {p.vacante && <span className="ml-2 text-[11px] text-white/50">reservado</span>}
+                        {p.va_a_cocina && <span className="ml-2 text-[11px] text-amber-300">cocina</span>}
                       </p>
                       {p.descripcion && <p className="text-xs text-white/55 truncate">{p.descripcion}</p>}
                     </div>

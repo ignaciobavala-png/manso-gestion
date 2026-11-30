@@ -35,6 +35,8 @@ const FotosBlur = pagina(() => import('./pages/admin/FotosBlur'))
 const BlurLayout = pagina(() => import('./pages/admin/blur/BlurLayout'))
 const Invitados = pagina(() => import('./pages/admin/blur/Invitados'))
 const BarraBlur = pagina(() => import('./pages/admin/blur/Barra'))
+const Comandas = pagina(() => import('./pages/admin/blur/Comandas'))
+const Cocina = pagina(() => import('./pages/admin/blur/Cocina'))
 const CoworkAdmin = pagina(() => import('./pages/admin/Cowork'))
 
 // Stats arrastra recharts (~300 KB con d3) y solo la abre el owner: va en
@@ -140,18 +142,15 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="blur"
-              element={
-                <ProtectedRoute requiredRole="control">
-                  <BlurLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<Navigate to="invitados" replace />} />
-              <Route path="invitados" element={<Invitados />} />
-              <Route path="barra" element={<BarraBlur />} />
-              <Route path="fotos" element={<FotosBlur />} />
+            {/* Comandas y Cocina las usa cualquiera del staff (también el PIN de
+                empleado): son las pantallas de la noche. El resto de BLUR, control. */}
+            <Route path="blur" element={<BlurLayout />}>
+              <Route index element={<Navigate to="comandas" replace />} />
+              <Route path="comandas" element={<Comandas />} />
+              <Route path="cocina" element={<Cocina />} />
+              <Route path="invitados" element={<ProtectedRoute requiredRole="control"><Invitados /></ProtectedRoute>} />
+              <Route path="barra" element={<ProtectedRoute requiredRole="control"><BarraBlur /></ProtectedRoute>} />
+              <Route path="fotos" element={<ProtectedRoute requiredRole="control"><FotosBlur /></ProtectedRoute>} />
             </Route>
             {/* La ruta vieja sigue viva: hay links y marcadores apuntando acá. */}
             <Route path="fotos" element={<Navigate to="/admin/blur/fotos" replace />} />

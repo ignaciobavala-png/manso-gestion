@@ -26,6 +26,7 @@ interface FilaCarta {
   precio: number | null
   foto: string | null
   orden: number
+  va_a_cocina: boolean
 }
 
 interface CartaState {
@@ -37,7 +38,7 @@ interface CartaState {
   cargar: () => Promise<void>
 }
 
-const SELECCION = 'select=id,nombre,categoria,descripcion,etiqueta,vacante,precio,foto,orden&activo=eq.true&order=categoria,orden,nombre'
+const SELECCION = 'select=id,nombre,categoria,descripcion,etiqueta,vacante,precio,foto,orden,va_a_cocina&activo=eq.true&order=categoria,orden,nombre'
 
 export const useCarta = create<CartaState>()((set, get) => ({
   productos: SIN_BASE ? CARTA : [],
@@ -60,6 +61,7 @@ export const useCarta = create<CartaState>()((set, get) => ({
           etiqueta: f.etiqueta ?? undefined,
           vacante: f.vacante || undefined,
           precio: f.precio ?? undefined,
+          cocina: f.va_a_cocina || undefined,
         })),
         cargada: true,
       })
