@@ -37,6 +37,7 @@ const Invitados = pagina(() => import('./pages/admin/blur/Invitados'))
 const BarraBlur = pagina(() => import('./pages/admin/blur/Barra'))
 const Comandas = pagina(() => import('./pages/admin/blur/Comandas'))
 const Cocina = pagina(() => import('./pages/admin/blur/Cocina'))
+const Retirar = pagina(() => import('./pages/admin/blur/Retirar'))
 const CoworkAdmin = pagina(() => import('./pages/admin/Cowork'))
 
 // Stats arrastra recharts (~300 KB con d3) y solo la abre el owner: va en
@@ -71,6 +72,16 @@ function App() {
           {/* El cartel de la entrada: registra la visita del día sin ocupar
               ninguna sala. */}
           <Route path="/llegue/:token" element={<Llegada />} />
+
+          {/* La TV de la barra: pantalla completa, sin el menú del panel. */}
+          <Route
+            path="/pantalla/retirar"
+            element={
+              <ProtectedRoute>
+                <Retirar />
+              </ProtectedRoute>
+            }
+          />
 
           <Route
             path="/admin"

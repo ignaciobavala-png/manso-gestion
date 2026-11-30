@@ -242,6 +242,13 @@ body {
 }
 .comanda-vivo { animation: comanda-vivo 1.6s ease-in-out infinite; }
 
+/* Pantalla Para retirar: un número recién avisado late en verde. */
+@keyframes retirar-late {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(47, 191, 91, 0.9); }
+  70%      { box-shadow: 0 0 0 1.4vw rgba(47, 191, 91, 0); }
+}
+.retirar-late { animation: retirar-late 1.6s ease-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .comanda-entra, .comanda-vivo { animation: none; }
+  .comanda-entra, .comanda-vivo, .retirar-late { animation: none; }
 }
