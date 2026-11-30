@@ -13,11 +13,14 @@ const Analogica = lazy(() => import('./pages/Analogica'))
 const Revelado = lazy(() => import('./pages/Revelado'))
 const Rollo = lazy(() => import('./pages/Rollo'))
 const Cuenta = lazy(() => import('./pages/Cuenta'))
+const Instalar = lazy(() => import('./pages/Instalar'))
 
 export default function App() {
   return (
     <Suspense fallback={null}>
     <Routes>
+      {/* El link para repartir: sin barras, una sola cosa que hacer. */}
+      <Route path="instalar" element={<Instalar />} />
       <Route element={<Shell />}>
         <Route index element={<Inicio />} />
         <Route path="lineup" element={<Lineup />} />

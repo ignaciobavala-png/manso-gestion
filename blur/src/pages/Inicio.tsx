@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { TarjetaInstalar } from '../components/Instalar'
 import { ConFestival } from '../components/Estado'
 import { Rotulo } from '../components/Mock'
 import { Textura } from '../components/Textura'
@@ -44,6 +45,11 @@ export default function Inicio() {
                   <Link to="/lineup" className="btn !px-7 !py-4 !text-base">Line up</Link>
                   <Link to="/barra" className="btn-borde !px-7 !py-4 !text-base">Barra</Link>
                 </div>
+              </div>
+
+              {/* Instalar: en la primera pantalla, imposible de no ver (se va sola una vez instalada). */}
+              <div className="relative px-4 pb-4">
+                <TarjetaInstalar />
               </div>
 
               <div className="relative px-4 pb-5">

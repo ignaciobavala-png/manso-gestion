@@ -77,6 +77,9 @@ self.addEventListener('fetch', e => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/')) return
+  // /blur/ es otra app (BLUR, con su propio worker): si este le respondía la
+  // navegación con mala señal, abría Manso en vez de BLUR.
+  if (url.pathname === '/blur' || url.pathname.startsWith('/blur/')) return
 
   if (request.mode === 'navigate') {
     e.respondWith(pagina(request, e))

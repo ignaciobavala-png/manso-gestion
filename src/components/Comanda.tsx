@@ -81,7 +81,7 @@ export function Ticket({
   return (
     <article
       className={`comanda-entra overflow-hidden rounded-2xl bg-[#fffcdc] text-[#1a1a1a] shadow-xl shadow-black/40 ${
-        resaltado ? 'ring-4 ring-[#2fbf5b] ring-offset-2 ring-offset-black' : ''
+        resaltado ? 'ring-4 ring-[#2fbf5b]' : ''
       }`}
     >
       <div className={`flex items-center justify-between px-4 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.16em] ${tono.franja}`}>

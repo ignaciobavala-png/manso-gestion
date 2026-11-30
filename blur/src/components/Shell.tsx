@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { usePedidos, useSeguirPedidos } from '../lib/pedidos'
+import { BotonInstalar } from './Instalar'
 import '../barra.css'
 
 export type Tema = 'verde' | 'gris' | 'naranja'
@@ -66,13 +67,14 @@ export default function Shell() {
             <img src={`${MARCA}logo_1_b.svg`} alt="BLUR" className="h-[18px] w-auto" />
           </Link>
         )}
-        <span className="ml-auto mr-4 hidden font-mono text-[11px] uppercase tracking-[0.2em] text-[#fffcdc]/70 min-[480px]:inline">Hecho en Argentina</span>
-        <Link
-          to="/cuenta"
-          className={`${esHome ? 'ml-auto ' : ''}font-mono text-[11px] font-bold uppercase tracking-[0.15em] text-[#f65200]`}
-        >
-          Mi entrada
-        </Link>
+        <span className="ml-auto mr-4 hidden font-mono text-[11px] uppercase tracking-[0.2em] text-[#fffcdc]/70 min-[560px]:inline">Hecho en Argentina</span>
+        <div className={`${esHome ? 'ml-auto ' : 'ml-auto min-[560px]:ml-0 '}flex items-center gap-3`}>
+          {/* Instalar BLUR: siempre a la vista mientras no esté instalada. */}
+          <BotonInstalar />
+          <Link to="/cuenta" className="font-mono text-[11px] font-bold uppercase tracking-[0.15em] text-[#f65200]">
+            Mi entrada
+          </Link>
+        </div>
       </header>
 
       <div className={`tema-${tema} min-h-svh pt-14 pb-[calc(3rem+env(safe-area-inset-bottom,0px))]`}>

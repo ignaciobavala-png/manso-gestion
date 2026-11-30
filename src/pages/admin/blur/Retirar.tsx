@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Maximize, Volume2, VolumeX } from 'lucide-react'
 import { activarSonido, sonidoActivo, useAhora, useCampanaAlLlegar, useComandas, usePantallaEncendida, type Comanda } from '../../../lib/comandas'
 
@@ -43,9 +44,12 @@ export default function Retirar() {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-[#14130f] text-[#fffcdc]">
+    <div className="fixed inset-0 flex flex-col bg-[#003009] text-[#fffcdc]">
       <header className="flex items-center justify-between gap-4 border-b border-[#fffcdc]/10 px-[3vw] py-[2vh]">
-        <p className="font-mono text-[clamp(14px,1.6vw,26px)] font-bold uppercase tracking-[0.3em] text-[#f65200]">BLUR · Barra</p>
+        <div className="flex items-center gap-[1.2vw]">
+          <img src="/marcas/blur-logo.svg" alt="BLUR" className="h-[clamp(16px,2vw,34px)] w-auto" />
+          <p className="font-mono text-[clamp(12px,1.3vw,22px)] font-bold uppercase tracking-[0.3em] text-[#f65200]">Barra</p>
+        </div>
         <div className="flex items-center gap-3">
           {!enVivo && <span className="font-mono text-sm font-bold uppercase tracking-[0.2em] text-red-400">Reconectando…</span>}
           <button
@@ -58,6 +62,10 @@ export default function Retirar() {
             {sonido ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}
             {!sonido && 'Activar sonido'}
           </button>
+          {/* Discreto: la pantalla es para la gente, pero el staff tiene que poder volver. */}
+          <Link to="/admin/blur/comandas" className="rounded-xl border border-white/15 px-3 py-2 text-sm font-bold text-white/40 hover:text-white">
+            ← Panel
+          </Link>
           <button onClick={pantallaCompleta} aria-label="Pantalla completa" className="rounded-xl border border-white/15 p-2 text-white/40">
             <Maximize size={18} aria-hidden />
           </button>
@@ -66,8 +74,8 @@ export default function Retirar() {
 
       <main className="grid min-h-0 flex-1 grid-cols-1 gap-[2vw] px-[3vw] py-[3vh] md:grid-cols-[2fr_1fr]">
         <section className="flex min-h-0 flex-col">
-          <h1 className="flex items-center gap-4 font-black uppercase tracking-tight text-[#2fbf5b] text-[clamp(28px,4vw,72px)] leading-none">
-            <span className="comanda-vivo h-[0.45em] w-[0.45em] shrink-0 rounded-full bg-[#2fbf5b]" aria-hidden />
+          <h1 className="flex items-center gap-4 font-black uppercase tracking-tight text-[#fffcdc] text-[clamp(28px,4vw,72px)] leading-none">
+            <span className="comanda-vivo h-[0.45em] w-[0.45em] shrink-0 rounded-full bg-[#f65200]" aria-hidden />
             Listo · retiralo
           </h1>
           {listos.length === 0 ? (
@@ -79,7 +87,7 @@ export default function Retirar() {
               {listos.map((c) => (
                 <li
                   key={c.id}
-                  className={`comanda-entra flex flex-col justify-center rounded-[1.5vw] bg-[#fffcdc] px-[2vw] py-[2vh] text-[#1a1a1a] ${
+                  className={`comanda-entra flex flex-col justify-center bg-[#fffcdc] shadow-[0_0.6vw_0_0_#f65200] px-[2vw] py-[2vh] text-[#1a1a1a] ${
                     recien(c) ? 'retirar-late' : ''
                   }`}
                 >
@@ -106,7 +114,7 @@ export default function Retirar() {
               {preparando.map((c) => (
                 <li
                   key={c.id}
-                  className="comanda-entra rounded-[0.8vw] border-2 border-[#fffcdc]/20 px-[1vw] py-[0.6vh] font-mono text-[clamp(22px,2.4vw,46px)] font-bold tabular-nums text-[#fffcdc]/85"
+                  className="comanda-entra border-2 border-[#fffcdc]/25 px-[1vw] py-[0.6vh] font-mono text-[clamp(22px,2.4vw,46px)] font-bold tabular-nums text-[#fffcdc]/85"
                 >
                   #{c.numero}
                 </li>

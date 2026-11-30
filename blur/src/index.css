@@ -303,3 +303,14 @@ body[data-tema='naranja'] { background: #f65200; }
   will-change: transform;
 }
 @media (prefers-reduced-motion: reduce) { .mapa-brillo-capa { animation: none; } }
+
+/* Instalar BLUR: la hoja sube desde abajo y el icono de /instalar se presenta. */
+@keyframes instalar-sube { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes instalar-vela { from { opacity: 0; } to { opacity: 1; } }
+@keyframes instalar-icono { from { opacity: 0; transform: translateY(16px) rotate(-6deg); } to { opacity: 1; transform: none; } }
+.instalar-sube { animation: instalar-sube 280ms cubic-bezier(0.77, 0, 0.175, 1) backwards; }
+.instalar-vela { animation: instalar-vela 200ms ease-out backwards; }
+.instalar-icono { animation: instalar-icono 520ms cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .instalar-sube, .instalar-vela, .instalar-icono { animation: none; }
+}

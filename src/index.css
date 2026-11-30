@@ -242,13 +242,39 @@ body {
 }
 .comanda-vivo { animation: comanda-vivo 1.6s ease-in-out infinite; }
 
-/* Pantalla Para retirar: un número recién avisado late en verde. */
+/* Pantalla Para retirar: un número recién avisado late en naranja. */
 @keyframes retirar-late {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(47, 191, 91, 0.9); }
-  70%      { box-shadow: 0 0 0 1.4vw rgba(47, 191, 91, 0); }
+  0%, 100% { box-shadow: 0 0.6vw 0 0 #f65200, 0 0 0 0 rgba(246, 82, 0, 0.9); }
+  70%      { box-shadow: 0 0.6vw 0 0 #f65200, 0 0 0 1.4vw rgba(246, 82, 0, 0); }
 }
 .retirar-late { animation: retirar-late 1.6s ease-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .comanda-entra, .comanda-vivo, .retirar-late { animation: none; }
+}
+
+/* ---------- Panel de BLUR (/admin/blur/*) ----------
+   Es el panel de control de otra app, así que se viste de BLUR y no de Manso:
+   verde de la marca, crema en vez de blanco, naranja de acento y esquinas
+   rectas. En Tailwind v4 cada utilidad lee su token (bg-neutral-900 →
+   var(--color-neutral-900), rounded-xl → var(--radius-xl)…): re-definirlos
+   acá re-viste todas las pantallas de la sección sin tocarlas una por una. */
+.panel-blur {
+  --color-white: #fffcdc;
+  --color-black: #1a1a1a;
+  --color-neutral-950: #001f06;
+  --color-neutral-900: #00260a;
+  --color-neutral-800: #0a3d16;
+  --color-neutral-700: #145223;
+  --color-neutral-600: #23662f;
+  --color-gray-400: #b9c4a6;
+  --color-gray-300: #d4dabf;
+  --color-terra-400: #f65200;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  color: #fffcdc;
 }
