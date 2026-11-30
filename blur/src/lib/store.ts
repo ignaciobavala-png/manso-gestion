@@ -30,6 +30,10 @@ interface State {
   exigeActivar: boolean
   marcarActivado: () => void
   pedirActivacion: () => void
+  /** Cuándo se empezó el rollo de este teléfono (ms). Un rollo de antes del festival fue de prueba. */
+  rolloDesde: number | null
+  /** Rollo nuevo: borra lo que este teléfono sabe de su rollo (fotos, película, activación). */
+  reiniciarRollo: () => void
   cargarPelicula: (id: string) => void
   cambiarPelicula: (id: string) => void
   sumar: (id: string, delta: number) => void
@@ -52,7 +56,10 @@ export const useBlur = create<State>()(
       exigeActivar: false,
       marcarActivado: () => set({ rolloActivado: true, exigeActivar: false }),
       pedirActivacion: () => set({ rolloActivado: false, exigeActivar: true }),
-      cargarPelicula: (id) => set({ pelicula: id }),
+      rolloDesde: null,
+      reiniciarRollo: () =>
+        set({ fotosSacadas: 0, pelicula: null, cambioUsado: false, tira: [], contactoDejado: false, rolloActivado: false, exigeActivar: false, rolloDesde: null }),
+      cargarPelicula: (id) => set((s) => ({ pelicula: id, rolloDesde: s.rolloDesde ?? Date.now() })),
       cambiarPelicula: (id) => set((s) => (s.cambioUsado ? s : { pelicula: id, cambioUsado: true })),
       sumar: (id, delta) =>
         set((s) => {
@@ -68,7 +75,7 @@ export const useBlur = create<State>()(
           0,
         ),
       fotoSacada: (frame) =>
-        set((s) => ({ fotosSacadas: s.fotosSacadas + 1, tira: [...s.tira, frame] })),
+        set((s) => ({ fotosSacadas: s.fotosSacadas + 1, tira: [...s.tira, frame], rolloDesde: s.rolloDesde ?? Date.now() })),
       rolloLleno: () => set({ fotosSacadas: FOTOS_POR_PERSONA }),
     }),
     {
@@ -81,6 +88,7 @@ export const useBlur = create<State>()(
         tira: s.tira,
         contactoDejado: s.contactoDejado,
         rolloActivado: s.rolloActivado,
+        rolloDesde: s.rolloDesde,
       }),
     },
   ),

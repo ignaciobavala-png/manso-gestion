@@ -304,14 +304,34 @@ function ListaRollos({
   // acepta fotos de rollos activados con el código de una entrada.
   const [exige, setExige] = useState<boolean | null>(null)
 
+  // Desde cuándo el servidor acepta fotos (migración 056). Se edita en hora
+  // local: el input datetime-local no sabe de zonas, así que se convierte a mano.
+  const [desde, setDesde] = useState<string | null>(null)
+  const [desdeTexto, setDesdeTexto] = useState('')
+
   useEffect(() => {
     void supabase
       .from('blur_config')
-      .select('rollo_requiere_entrada')
+      .select('rollo_requiere_entrada, camara_desde')
       .eq('id', true)
       .maybeSingle()
-      .then(({ data }) => setExige(data ? Boolean(data.rollo_requiere_entrada) : null))
+      .then(({ data }) => {
+        setExige(data ? Boolean(data.rollo_requiere_entrada) : null)
+        const iso = (data?.camara_desde as string | null) ?? null
+        setDesde(iso)
+        setDesdeTexto(iso ? aInputLocal(iso) : '')
+      })
   }, [])
+
+  const guardarDesde = async () => {
+    const iso = desdeTexto ? new Date(desdeTexto).toISOString() : null
+    const { error } = await supabase.from('blur_config').update({ camara_desde: iso }).eq('id', true)
+    if (error) onError('No se pudo guardar la fecha de la cámara.')
+    else setDesde(iso)
+  }
+  // La hora se toma al abrir la pantalla: alcanza para decir abierta o cerrada.
+  const [ahora] = useState(() => Date.now())
+  const abierta = !desde || new Date(desde).getTime() <= ahora
 
   const cambiarExige = async () => {
     if (exige === null) return
@@ -362,6 +382,33 @@ function ListaRollos({
 
   return (
     <div className="space-y-3">
+      <div className="bg-neutral-900/95 border border-white/15 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-white font-semibold text-sm">
+            La cámara se habilita el{' '}
+            <span className={abierta ? 'text-emerald-300' : 'text-terra-400'}>{abierta ? '· abierta ahora' : '· cerrada'}</span>
+          </p>
+          <p className="text-white/60 text-xs max-w-[52ch]">
+            Antes de esta fecha el servidor no acepta fotos y la app muestra “Se habilita el día del festival”. Vacío: sin
+            freno por fecha.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="datetime-local"
+            value={desdeTexto}
+            onChange={(e) => setDesdeTexto(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-neutral-800 border border-white/25 text-white text-sm"
+          />
+          <button
+            onClick={guardarDesde}
+            disabled={desdeTexto === (desde ? aInputLocal(desde) : '')}
+            className="px-3 py-1.5 rounded-xl text-sm border border-white/30 text-white/80 hover:text-white disabled:opacity-40"
+          >
+            Guardar
+          </button>
+        </div>
+      </div>
       <div className="bg-neutral-900/95 border border-white/15 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-white font-semibold text-sm">Pedir entrada para sacar fotos</p>

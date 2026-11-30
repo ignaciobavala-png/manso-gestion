@@ -14,6 +14,7 @@ import {
   ContactoInvalido,
   RolloCompleto,
   RolloNoActivado,
+  CamaraCerrada,
   SUBIDA_REAL,
   activarRollo,
   dejarContacto,
@@ -24,8 +25,8 @@ import {
 } from '../lib/fotos'
 import { clic, vibrar } from '../lib/sonido'
 import { useBlur } from '../lib/store'
-import { fechaCorta, useFestival } from '../lib/festival'
-import { antesDelFestival } from '../lib/lanchas'
+import { useFestival } from '../lib/festival'
+import { antesDelFestival, inicioDelFestival } from '../lib/lanchas'
 
 /** Lado largo máximo de la foto guardada: alcanza para pantalla y pesa poco. */
 const LADO_MAX = 1600
@@ -47,7 +48,7 @@ async function aJpeg(c: HTMLCanvasElement): Promise<Blob | null> {
 }
 
 export default function Analogica() {
-  const { fotosSacadas, pelicula, rolloActivado, exigeActivar, marcarActivado } = useBlur()
+  const { fotosSacadas, pelicula, rolloActivado, exigeActivar, marcarActivado, rolloDesde, reiniciarRollo } = useBlur()
   // null = todavía no se sabe si hay que activar el rollo con una entrada.
   const [hayQueActivar, setHayQueActivar] = useState<boolean | null>(rolloActivado ? false : null)
 
@@ -64,12 +65,20 @@ export default function Analogica() {
     }
   }, [rolloActivado, hayQueActivar, marcarActivado])
 
-  // Antes del día de la fiesta la cámara está cerrada para todos. La fecha es la
+  // Antes del día del festival la cámara está cerrada para todos. La fecha es la
   // del festival (panel de manso-club). Si no se pudo leer, no se bloquea: el
-  // día de la fiesta, con mala señal, la cámara tiene que andar igual.
+  // día del festival, con mala señal, la cámara tiene que andar igual.
   const festival = useFestival()
   const fecha = !festival.cargando && festival.error === null ? (festival.data.config?.fecha ?? null) : null
-  if (festival.cargando) {
+  // Un rollo empezado antes del día del festival fue de prueba: el día del
+  // festival este teléfono arranca con el rollo entero.
+  const inicio = inicioDelFestival(fecha)
+  const rolloViejo = inicio !== null && Date.now() >= inicio && (fotosSacadas > 0 || pelicula !== null) && (rolloDesde ?? 0) < inicio
+  useEffect(() => {
+    if (rolloViejo) reiniciarRollo()
+  }, [rolloViejo, reiniciarRollo])
+
+  if (festival.cargando || rolloViejo) {
     return (
       <Pagina>
         <Rotulo>Analógica</Rotulo>
@@ -79,7 +88,7 @@ export default function Analogica() {
       </Pagina>
     )
   }
-  if (antesDelFestival(fecha)) return <Cerrada fecha={fecha!} />
+  if (antesDelFestival(fecha)) return <Cerrada />
 
   if (fotosSacadas >= FOTOS_POR_PERSONA) return <Entrega />
   if (!rolloActivado && (exigeActivar || hayQueActivar)) return <Activar />
@@ -98,20 +107,16 @@ export default function Analogica() {
   return <Camara />
 }
 
-/** Antes del día de la fiesta: la cámara se ve, pero no se usa. */
-function Cerrada({ fecha }: { fecha: string }) {
+/** Antes del día del festival: la cámara se ve, pero no se usa. */
+function Cerrada() {
   return (
     <div className="textura">
       <Textura tipo="pasto" suave />
       <Pagina>
         <Rotulo>Analógica</Rotulo>
-        <Titulo className="mt-5">Se habilita el día de la fiesta</Titulo>
+        <Titulo className="mt-5">Se habilita el día del festival</Titulo>
         <img src={camara} alt="" className="mx-auto mt-8 w-[min(70vw,18rem)] opacity-60 grayscale-[40%]" />
-        <div className="mt-8 border-2 border-texto p-4">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-acento">Tu cámara se carga el</p>
-          <p className="titulo mt-1 text-5xl">{fechaCorta(fecha)}</p>
-        </div>
-        <p className="mt-6 max-w-[34ch] text-[15px] leading-snug">
+        <p className="mt-8 max-w-[34ch] text-[15px] leading-snug">
           Ese día elegís tu película y tenés un rollo de {FOTOS_POR_PERSONA} fotos para sacar en el festival. Después, las
           revelamos.
         </p>
@@ -375,7 +380,10 @@ function Camara() {
         // Si no se pudo enviar, la foto no se gasta: queda armada para volver a disparar.
         if (e instanceof RolloCompleto) rolloLleno()
         else if (e instanceof RolloNoActivado) pedirActivacion()
-        else {
+        else if (e instanceof CamaraCerrada) {
+          setArmado(true)
+          setAviso('La cámara se habilita el día del festival.')
+        } else {
           setArmado(true)
           setAviso('No se pudo enviar la foto. Revisá la conexión y probá de nuevo.')
         }

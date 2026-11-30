@@ -17,6 +17,8 @@ export const SUBIDA_REAL = import.meta.env.VITE_ANALOGICA_SUBIR === '1' && !!URL
 export class RolloCompleto extends Error {}
 /** El servidor exige un rollo activado con el código de una entrada (migración 048). */
 export class RolloNoActivado extends Error {}
+/** El servidor todavía no acepta fotos: es antes del día del festival (blur_config.camara_desde). */
+export class CamaraCerrada extends Error {}
 
 /** Id anónimo por teléfono. No identifica a nadie; solo agrupa el rollo. */
 export function idDispositivo(): string {
@@ -65,6 +67,7 @@ export async function subirFoto(blob: Blob, filtro: string): Promise<void> {
     const texto = await fila.text()
     if (texto.includes('rollo_completo')) throw new RolloCompleto()
     if (texto.includes('rollo_no_activado')) throw new RolloNoActivado()
+    if (texto.includes('camara_cerrada')) throw new CamaraCerrada()
     throw new Error(`No se pudo registrar la foto (${fila.status})`)
   }
 

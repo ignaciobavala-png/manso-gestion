@@ -13,6 +13,14 @@ const deHHMM = (hhmm: string) => {
 
 const diaNum = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
 
+/** Las 00:00 (hora del teléfono) del día del festival, en ms. Sin fecha válida, null. */
+export function inicioDelFestival(fecha: string | null): number | null {
+  if (!fecha) return null
+  const [a, m, d] = fecha.split('-').map(Number)
+  if (!a || !m || !d) return null
+  return new Date(a, m - 1, d).getTime()
+}
+
 /** ¿Todavía no llegó el día del festival? Sin fecha cargada, no se sabe: devuelve false (no bloquea). */
 export function antesDelFestival(fecha: string | null, ahora = new Date()) {
   if (!fecha) return false
