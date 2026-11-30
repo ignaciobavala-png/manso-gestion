@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { FOTOS_POR_PERSONA } from './mock'
-import { useCarta } from './carta'
 
 /**
  * Un fotograma ya expuesto. No guarda la foto (nadie la ve): solo con qué película
@@ -14,7 +13,6 @@ export interface Frame {
 }
 
 interface State {
-  carrito: Record<string, number>
   fotosSacadas: number
   /** Película cargada en el rollo; null = todavía no eligió. */
   pelicula: string | null
@@ -36,16 +34,13 @@ interface State {
   reiniciarRollo: () => void
   cargarPelicula: (id: string) => void
   cambiarPelicula: (id: string) => void
-  sumar: (id: string, delta: number) => void
-  totalCarrito: () => number
   fotoSacada: (frame: Frame) => void
   rolloLleno: () => void
 }
 
 export const useBlur = create<State>()(
   persist(
-    (set, get) => ({
-      carrito: {},
+    (set) => ({
       fotosSacadas: 0,
       pelicula: null,
       cambioUsado: false,
@@ -61,26 +56,13 @@ export const useBlur = create<State>()(
         set({ fotosSacadas: 0, pelicula: null, cambioUsado: false, tira: [], contactoDejado: false, rolloActivado: false, exigeActivar: false, rolloDesde: null }),
       cargarPelicula: (id) => set((s) => ({ pelicula: id, rolloDesde: s.rolloDesde ?? Date.now() })),
       cambiarPelicula: (id) => set((s) => (s.cambioUsado ? s : { pelicula: id, cambioUsado: true })),
-      sumar: (id, delta) =>
-        set((s) => {
-          const n = Math.max(0, (s.carrito[id] ?? 0) + delta)
-          const carrito = { ...s.carrito }
-          if (n === 0) delete carrito[id]
-          else carrito[id] = n
-          return { carrito }
-        }),
-      totalCarrito: () =>
-        Object.entries(get().carrito).reduce(
-          (t, [id, n]) => t + (useCarta.getState().productos.find((p) => p.id === id)?.precio ?? 0) * n,
-          0,
-        ),
       fotoSacada: (frame) =>
         set((s) => ({ fotosSacadas: s.fotosSacadas + 1, tira: [...s.tira, frame], rolloDesde: s.rolloDesde ?? Date.now() })),
       rolloLleno: () => set({ fotosSacadas: FOTOS_POR_PERSONA }),
     }),
     {
       name: 'blur-app',
-      // Solo datos de la persona; el carrito en curso no hace falta guardarlo. Los pedidos viven en lib/pedidos.ts.
+      // Solo datos de la persona.
       partialize: (s) => ({
         fotosSacadas: s.fotosSacadas,
         pelicula: s.pelicula,

@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { usePedidos, useSeguirPedidos } from '../lib/pedidos'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { BotonInstalar } from './Instalar'
 import '../barra.css'
 
@@ -42,8 +41,6 @@ export default function Shell() {
   // En la home el hero ya muestra la marca grande: repetirla en la barra sobra.
   const esHome = ruta === '/'
 
-  useSeguirPedidos()
-
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
@@ -83,8 +80,6 @@ export default function Shell() {
         </main>
       </div>
 
-      <AvisoListo />
-
       <nav
         aria-label="Secciones"
         style={{ background: VERDE }}
@@ -119,36 +114,3 @@ export default function Shell() {
   )
 }
 
-/** "Tu pedido está listo" (o "se anuló"): baja desde arriba en cualquier pantalla de la app. */
-function AvisoListo() {
-  const aviso = usePedidos((s) => s.aviso)
-  const cerrar = usePedidos((s) => s.cerrarAviso)
-  const navigate = useNavigate()
-  if (aviso === null) return null
-  const listo = aviso.tipo === 'listo'
-  return (
-    <div role="alert" className="barra-aviso fixed inset-x-0 top-0 z-[60] p-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]">
-      <div className={`${listo ? 'barra-listo' : ''} mx-auto flex max-w-3xl items-center gap-4 border-2 border-[#f65200] bg-[#1a1a1a] p-4 text-[#fffcdc]`}>
-        <div className="min-w-0 flex-1">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#f65200]">
-            {listo ? 'Tu pedido está listo' : 'Tu pedido se anuló'}
-          </p>
-          <p className="titulo text-5xl">#{aviso.numero}</p>
-          <p className="mt-1 text-[14px]">{listo ? 'Pasá a buscarlo por la barra.' : 'Si no sabés por qué, preguntá en la barra.'}</p>
-        </div>
-        <div className="flex shrink-0 flex-col gap-2">
-          <button
-            onClick={() => {
-              cerrar()
-              navigate('/barra')
-            }}
-            className="btn !bg-[#f65200] !text-[#1a1a1a]"
-          >
-            Ver
-          </button>
-          <button onClick={cerrar} className="btn-borde !py-2 text-[12px]">Ok</button>
-        </div>
-      </div>
-    </div>
-  )
-}

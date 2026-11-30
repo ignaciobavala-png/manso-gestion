@@ -37,20 +37,3 @@
   .barra-sube, .barra-vela, .barra-pop, .barra-listo { animation: none; }
 }
 
-/* El paso en curso titila suave: se ve que el pedido está vivo. */
-@keyframes barra-titila {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.35; }
-}
-.barra-titila { animation: barra-titila 1.4s ease-in-out infinite; }
-
-/* Aviso de pedido listo, sobre cualquier pantalla. */
-@keyframes barra-aviso {
-  0%   { transform: translateY(-110%); }
-  100% { transform: translateY(0); }
-}
-.barra-aviso { animation: barra-aviso 380ms cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
-
-@media (prefers-reduced-motion: reduce) {
-  .barra-titila, .barra-aviso { animation: none; }
-}
