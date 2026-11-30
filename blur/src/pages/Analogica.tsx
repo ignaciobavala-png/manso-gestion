@@ -24,6 +24,8 @@ import {
 } from '../lib/fotos'
 import { clic, vibrar } from '../lib/sonido'
 import { useBlur } from '../lib/store'
+import { fechaCorta, useFestival } from '../lib/festival'
+import { antesDelFestival } from '../lib/lanchas'
 
 /** Lado largo máximo de la foto guardada: alcanza para pantalla y pesa poco. */
 const LADO_MAX = 1600
@@ -62,6 +64,23 @@ export default function Analogica() {
     }
   }, [rolloActivado, hayQueActivar, marcarActivado])
 
+  // Antes del día de la fiesta la cámara está cerrada para todos. La fecha es la
+  // del festival (panel de manso-club). Si no se pudo leer, no se bloquea: el
+  // día de la fiesta, con mala señal, la cámara tiene que andar igual.
+  const festival = useFestival()
+  const fecha = !festival.cargando && festival.error === null ? (festival.data.config?.fecha ?? null) : null
+  if (festival.cargando) {
+    return (
+      <Pagina>
+        <Rotulo>Analógica</Rotulo>
+        <p role="status" className="mt-6 text-sm text-apagado">
+          Un momento…
+        </p>
+      </Pagina>
+    )
+  }
+  if (antesDelFestival(fecha)) return <Cerrada fecha={fecha!} />
+
   if (fotosSacadas >= FOTOS_POR_PERSONA) return <Entrega />
   if (!rolloActivado && (exigeActivar || hayQueActivar)) return <Activar />
   if (!rolloActivado && hayQueActivar === null) {
@@ -77,6 +96,31 @@ export default function Analogica() {
   // Rollos empezados antes de que existiera la elección de película siguen su curso.
   if (pelicula === null && fotosSacadas === 0) return <Cargar />
   return <Camara />
+}
+
+/** Antes del día de la fiesta: la cámara se ve, pero no se usa. */
+function Cerrada({ fecha }: { fecha: string }) {
+  return (
+    <div className="textura">
+      <Textura tipo="pasto" suave />
+      <Pagina>
+        <Rotulo>Analógica</Rotulo>
+        <Titulo className="mt-5">Se habilita el día de la fiesta</Titulo>
+        <img src={camara} alt="" className="mx-auto mt-8 w-[min(70vw,18rem)] opacity-60 grayscale-[40%]" />
+        <div className="mt-8 border-2 border-texto p-4">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-acento">Tu cámara se carga el</p>
+          <p className="titulo mt-1 text-5xl">{fechaCorta(fecha)}</p>
+        </div>
+        <p className="mt-6 max-w-[34ch] text-[15px] leading-snug">
+          Ese día elegís tu película y tenés un rollo de {FOTOS_POR_PERSONA} fotos para sacar en el festival. Después, las
+          revelamos.
+        </p>
+        <Link to="/lineup" className="mt-6 inline-flex items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-[0.12em] text-acento">
+          Mientras, mirá el line up <span aria-hidden className="chevron" />
+        </Link>
+      </Pagina>
+    </div>
+  )
 }
 
 const MENSAJE_ACTIVACION: Record<Exclude<EstadoActivacion, 'activado'>, string> = {

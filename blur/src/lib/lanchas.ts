@@ -13,6 +13,14 @@ const deHHMM = (hhmm: string) => {
 
 const diaNum = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
 
+/** ¿Todavía no llegó el día del festival? Sin fecha cargada, no se sabe: devuelve false (no bloquea). */
+export function antesDelFestival(fecha: string | null, ahora = new Date()) {
+  if (!fecha) return false
+  const [a, m, d] = fecha.split('-').map(Number)
+  if (!a || !m || !d) return false
+  return diaNum(ahora) < a * 10000 + m * 100 + d
+}
+
 /** ¿Estamos en el día del festival (o en la madrugada que le sigue)? `fecha` viene como `2026-12-12`. */
 export function esNocheDelFestival(fecha: string | null, ahora = new Date()) {
   if (!fecha) return false
