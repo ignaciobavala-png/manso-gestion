@@ -4,7 +4,7 @@ import { instalarDirecto, LINK_INSTALAR, useInstalar, type EstadoInstalar } from
 
 /**
  * Todo lo que invita a instalar BLUR: el botón de la barra de arriba, la
- * tarjeta de la home, la hoja con los pasos y el contenido de /instalar.
+ * hoja con los pasos y el contenido de /instalar.
  * Con la app ya instalada (abierta desde el icono), nada de esto se muestra.
  */
 
@@ -160,32 +160,6 @@ export function BotonInstalar() {
           <path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" />
         </svg>
         Instalar app
-      </button>
-      {abierta && <HojaInstalar onCerrar={() => setAbierta(false)} />}
-    </>
-  )
-}
-
-/** Tarjeta de la home: la invitación grande, con el icono real de la app. */
-export function TarjetaInstalar() {
-  const estado = useInstalar()
-  const [abierta, setAbierta] = useState(false)
-  if (estado.lista) return null
-  const tocar = async () => {
-    if (!(await instalarDirecto())) setAbierta(true)
-  }
-  return (
-    <>
-      <button
-        onClick={() => void tocar()}
-        className="relative flex w-full items-center gap-4 border-2 border-[#fffcdc] bg-[#fffcdc] p-4 text-left text-[#1a1a1a] shadow-[0_6px_0_0_#f65200] active:translate-y-px"
-      >
-        <img src={ICONO} alt="" className="h-14 w-14 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#f65200]">App del festival</span>
-          <span className="titulo block text-2xl">Instalá BLUR en tu teléfono</span>
-        </span>
-        <span className="bg-[#1a1a1a] px-3 py-2.5 font-mono text-[12px] font-bold uppercase text-[#fffcdc]">Instalar</span>
       </button>
       {abierta && <HojaInstalar onCerrar={() => setAbierta(false)} />}
     </>
