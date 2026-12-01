@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { instalarDirecto, LINK_INSTALAR, useInstalar, type EstadoInstalar } from '../lib/instalar'
 
@@ -113,7 +114,10 @@ export function HojaInstalar({ onCerrar }: { onCerrar: () => void }) {
     if (estado.lista) onCerrar()
   }, [estado.lista, onCerrar])
 
-  return (
+  // Va al <body> con un portal: el botón vive dentro del <header> (fixed, z-40), que es un contexto de
+  // apilado propio. Dentro de él, ni el z-[70] de la hoja pasa por encima de la barra de abajo (z-40,
+  // posterior en el DOM), que le tapaba el último paso en el iPhone.
+  return createPortal(
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Instalar BLUR">
       <button aria-label="Cerrar" onClick={onCerrar} className="instalar-vela absolute inset-0 bg-black/60" />
       <div className="instalar-sube absolute inset-x-0 bottom-0 max-h-[90svh] overflow-y-auto border-t-2 border-[#1a1a1a] bg-[#fffcdc] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-[#1a1a1a]">
@@ -135,7 +139,8 @@ export function HojaInstalar({ onCerrar }: { onCerrar: () => void }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
