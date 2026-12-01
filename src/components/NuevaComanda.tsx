@@ -43,7 +43,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
       .select('id, nombre, categoria, precio, va_a_cocina')
       .eq('activo', true)
       .eq('vacante', false)
-      .order('categoria')
+      // `orden` es global: las categorías salen en el orden de la carta, no el alfabético.
       .order('orden')
       .order('nombre')
       .then(({ data, error: e }) => {

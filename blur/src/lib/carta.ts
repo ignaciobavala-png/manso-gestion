@@ -38,7 +38,9 @@ interface CartaState {
   cargar: () => Promise<void>
 }
 
-const SELECCION = 'select=id,nombre,categoria,descripcion,etiqueta,vacante,precio,foto,orden,va_a_cocina&activo=eq.true&order=categoria,orden,nombre'
+// Se ordena sólo por `orden` (global): las categorías salen en el orden en que aparece su primer producto,
+// que es el de la carta impresa, no el alfabético.
+const SELECCION = 'select=id,nombre,categoria,descripcion,etiqueta,vacante,precio,foto,orden,va_a_cocina&activo=eq.true&order=orden,nombre'
 
 export const useCarta = create<CartaState>()((set, get) => ({
   productos: SIN_BASE ? CARTA : [],
