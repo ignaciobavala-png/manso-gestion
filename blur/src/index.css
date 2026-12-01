@@ -295,15 +295,6 @@ body[data-tema='naranja'] { background: #f65200; }
   .entra, .pulso, .textura-viva path, .iris, .obturar, .anillo, .flota, .latente, .acerca, .dron, .revelando { animation: none; }
 }
 
-/* Mapa: un brillo lento sobre el agua, en una sola capa compuesta (barato). */
-@keyframes mapa-brillo-capa { from { transform: translate3d(-22%, 0, 0); } to { transform: translate3d(22%, 0, 0); } }
-.mapa-brillo-capa {
-  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, 0.07) 50%, transparent 62%);
-  animation: mapa-brillo-capa 12s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@media (prefers-reduced-motion: reduce) { .mapa-brillo-capa { animation: none; } }
-
 /* Instalar BLUR: la hoja sube desde abajo y el icono de /instalar se presenta. */
 @keyframes instalar-sube { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes instalar-vela { from { opacity: 0; } to { opacity: 1; } }

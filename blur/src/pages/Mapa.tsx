@@ -4,7 +4,7 @@ import { ConFestival } from '../components/Estado'
 import { Pagina, Rotulo, Titulo } from '../components/Mock'
 import { Textura } from '../components/Textura'
 import { useFestival, type Lancha } from '../lib/festival'
-import { ID_LLEGADA, PUNTOS, TIPOS_PUNTO, type TipoPunto } from '../lib/mapa'
+import { ID_LLEGADA, PUNTOS, TIPOS_PUNTO } from '../lib/mapa'
 
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
 
@@ -100,20 +100,10 @@ function Lanchas() {
 
 /** Segunda parte: el predio, con filtros y la ficha de cada punto. */
 function Predio() {
-  const [activos, setActivos] = useState<Set<TipoPunto>>(new Set(TIPOS_PUNTO.map((t) => t.id)))
   const [seleccionado, setSeleccionado] = useState<string | null>(null)
   const [destino, setDestino] = useState<string | null>(null)
   const festival = useFestival()
 
-  const alternar = (id: TipoPunto) =>
-    setActivos((a) => {
-      const n = new Set(a)
-      if (n.has(id)) n.delete(id)
-      else n.add(id)
-      return n
-    })
-
-  const visibles = PUNTOS.filter((p) => activos.has(p.tipo))
   const sel = PUNTOS.find((p) => p.id === seleccionado)
   const meta = PUNTOS.find((p) => p.id === destino)
   const tipo = sel && TIPOS_PUNTO.find((t) => t.id === sel.tipo)
@@ -126,29 +116,29 @@ function Predio() {
       <Rotulo>Locación</Rotulo>
       <Titulo className="mt-5">Predio</Titulo>
 
-      {/* Filtros: son también la leyenda, cada uno con la marca del punto en el mapa. */}
+      {/* Lista de lugares: el mapa se ve completo, pero los rótulos son chicos; tocar uno lo trae a la vista. */}
       <div className="mt-6 flex flex-wrap gap-2">
-        {TIPOS_PUNTO.map((t) => {
-          const on = activos.has(t.id)
+        {PUNTOS.map((p) => {
+          const on = seleccionado === p.id
           return (
             <button
-              key={t.id}
-              onClick={() => alternar(t.id)}
+              key={p.id}
+              onClick={() => setSeleccionado(on ? null : p.id)}
               aria-pressed={on}
               className={`flex items-center border px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] ${
                 on ? 'border-texto bg-texto text-fondo' : 'border-linea text-apagado'
               }`}
             >
-              {t.nombre}
+              {p.nombre}
             </button>
           )
         })}
       </div>
 
       <div className="mt-4">
-        <MapaIsla puntos={visibles} seleccionado={seleccionado} onSelect={setSeleccionado} destino={destino}>
+        <MapaIsla puntos={PUNTOS} seleccionado={seleccionado} onSelect={setSeleccionado} destino={destino}>
           {meta && (
-            <div data-ignora className="absolute left-[6.5rem] top-3 z-20 flex max-w-[calc(100%-11.5rem)] items-center gap-2 bg-[#1a1a1a] py-1.5 pl-3 pr-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#ffa7fe]">
+            <div data-ignora className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-5.5rem)] items-center gap-2 bg-[#1a1a1a] py-1.5 pl-3 pr-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#ffa7fe]">
               <span className="truncate">Destino: {meta.nombre}</span>
               <button type="button" onClick={() => setDestino(null)} aria-label="Quitar destino" className="h-7 w-7 shrink-0 text-base text-[#fffcdc]">×</button>
             </div>
