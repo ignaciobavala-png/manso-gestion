@@ -168,6 +168,11 @@ export interface Database {
           cowork_day: boolean
           payment_mode: 'transferencia' | 'mercadopago' | 'ambos'
           mp_surcharge_pct: number
+          exterior_habilitado: boolean
+          exterior_datos_usd: string | null
+          exterior_datos_eur: string | null
+          precio_usd: number | null
+          precio_eur: number | null
           closed_at?: string
           created_at: string
           updated_at: string
@@ -199,6 +204,11 @@ export interface Database {
           cowork_day?: boolean
           payment_mode?: 'transferencia' | 'mercadopago' | 'ambos'
           mp_surcharge_pct?: number
+          exterior_habilitado?: boolean
+          exterior_datos_usd?: string | null
+          exterior_datos_eur?: string | null
+          precio_usd?: number | null
+          precio_eur?: number | null
           closed_at?: string
           created_at?: string
           updated_at?: string
@@ -230,6 +240,11 @@ export interface Database {
           cowork_day?: boolean
           payment_mode?: 'transferencia' | 'mercadopago' | 'ambos'
           mp_surcharge_pct?: number
+          exterior_habilitado?: boolean
+          exterior_datos_usd?: string | null
+          exterior_datos_eur?: string | null
+          precio_usd?: number | null
+          precio_eur?: number | null
           closed_at?: string
           created_at?: string
           updated_at?: string

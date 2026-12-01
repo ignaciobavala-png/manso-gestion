@@ -7,6 +7,7 @@ import Toast from './Toast'
 import { esVendida, esReservada, esMpAbandonada, esWebLiberada, etiquetaEstado, etiquetaTipo } from '../lib/entradas'
 import ConteoPorTipo from './ConteoPorTipo'
 import { contarPorTanda, claveTanda } from '../lib/conteoPorTipo'
+import { formatearPlata, type Moneda } from '../lib/pagoExterior'
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
 
 interface Registration {
@@ -34,6 +35,8 @@ interface Registration {
   order_ref: string | null
   /** Lo que pagó esta entrada (en packs, ya dividido por entrada). */
   price_per_ticket: number | null
+  /** Moneda de price_per_ticket (migración 058): USD/EUR = pagó desde el exterior. */
+  moneda: Moneda
 }
 
 interface EnrichedRegistration extends Registration {
@@ -165,7 +168,7 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
     const [{ data, error }, { data: ev }] = await Promise.all([
       supabase
         .from('ticket_registrations')
-        .select('id, name, email, event_id, token, registered_at, used_at, receipt_url, payment_verified, is_banned, instagram, phone, payment_provider, mp_status, mp_external_reference, mp_expires_at, origen, ticket_type_id, ticket_type_nombre, pack_pos, pack_size, order_ref, price_per_ticket')
+        .select('id, name, email, event_id, token, registered_at, used_at, receipt_url, payment_verified, is_banned, instagram, phone, payment_provider, mp_status, mp_external_reference, mp_expires_at, origen, ticket_type_id, ticket_type_nombre, pack_pos, pack_size, order_ref, price_per_ticket, moneda')
         .eq('event_id', evento.id)
         .order('registered_at', { ascending: false }),
       supabase.from('events').select('is_paid').eq('id', evento.id).maybeSingle(),
@@ -640,6 +643,12 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
                           {r.payment_provider === 'mercadopago' && (
                             <p className="text-sky-400 text-xs mt-0.5 truncate">
                               Mercado Pago · {traducirEstadoMp(r.mp_status)}
+                            </p>
+                          )}
+                          {r.moneda && r.moneda !== 'ARS' && (
+                            <p className="text-amber-300 text-xs mt-0.5 truncate">
+                              Desde el exterior · {r.price_per_ticket !== null ? formatearPlata(Number(r.price_per_ticket), r.moneda) : r.moneda}
+                              {r.moneda === 'USD' ? ' (ACH, hasta 48 h hábiles)' : ' (SEPA)'}
                             </p>
                           )}
                           {etiquetaTipo(r) && (

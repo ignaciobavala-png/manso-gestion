@@ -40,6 +40,8 @@ export default async function handler(req: Request): Promise<Response> {
     payment_provider: 'mercadopago',
     mp_external_reference: externalReference,
     mp_expires_at: expiresAt.toISOString(),
+    // MP cobra en pesos: el pago desde el exterior es sólo por transferencia.
+    moneda: undefined,
   })
 
   if (!result.ok) {

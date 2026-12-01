@@ -1,5 +1,5 @@
 import Cargando from '../../components/Cargando'
-import { CalendarDays, Music, Check, X, Users, Lock, Paperclip, Maximize2 } from 'lucide-react'
+import { CalendarDays, Music, Check, X, Users, Lock, Paperclip, Maximize2, Copy, Globe } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -7,6 +7,7 @@ import PublicLayout from '../../components/PublicLayout'
 import { guardarTickets, tieneTickets, finDelEvento, direccionDelEvento, LS_EMAIL } from '../../lib/entradasStorage'
 import { useCoworkLanding } from '../../hooks/useSeccionPublica'
 import { textoVales, TIPOS_VALE, limpiarOpciones, type EleccionVales, type OpcionesVales, type TipoVale } from '../../lib/vales'
+import { formatearPlata, parsearDatosCuenta, valorParaCopiar, MONEDAS_EXTERIOR, RED_EXTERIOR, type MonedaExterior } from '../../lib/pagoExterior'
 
 interface EventCard {
   id: string
@@ -36,10 +37,16 @@ interface ActiveEvent {
   payment_mode: PaymentMode
   mp_surcharge_pct: number
   cowork_day: boolean
+  /** Pago desde el exterior (migración 058). */
+  exterior_habilitado: boolean
+  exterior_datos_usd: string | null
+  exterior_datos_eur: string | null
+  precio_usd: number | null
+  precio_eur: number | null
 }
 
 type PaymentMode = 'transferencia' | 'mercadopago' | 'ambos'
-type MetodoPago = 'transferencia' | 'mercadopago'
+type MetodoPago = 'transferencia' | 'mercadopago' | 'exterior'
 
 /** Lo que devuelve web_tipos_entrada (migración 039). */
 interface TipoPublico {
@@ -57,6 +64,9 @@ interface TipoPublico {
   vales_trago: number
   /** Opciones para elegir de cada vale (migración 053). Vacío = nada que elegir. */
   opciones_vales: OpcionesVales
+  /** Precio desde el exterior (migración 058). null = no se vende en esa moneda. */
+  precio_usd: number | null
+  precio_eur: number | null
 }
 
 const ETIQUETA_ESTADO: Record<TipoPublico['estado_efectivo'], string> = {
@@ -227,6 +237,8 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('transferencia')
+  const [monedaExt, setMonedaExt] = useState<MonedaExterior>('USD')
+  const [copiado, setCopiado] = useState<string | null>(null)
   // Tipos de entrada (039). Vacío = evento de un solo precio, como siempre.
   const [tipos, setTipos] = useState<TipoPublico[]>([])
   const [tipoId, setTipoId] = useState<string | null>(null)
@@ -267,7 +279,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
       setLoadingEvent(true)
       const { data, error } = await supabase
         .from('events')
-        .select('id, name, registrations_open, max_capacity, is_paid, regular_ticket_price, start_date, end_date, ticket_alias_pago, ticket_cbu_pago, is_private, private_token, one_ticket_per_email, require_instagram, require_phone, background_url, flyer_url, direccion, payment_mode, mp_surcharge_pct, cowork_day')
+        .select('id, name, registrations_open, max_capacity, is_paid, regular_ticket_price, start_date, end_date, ticket_alias_pago, ticket_cbu_pago, is_private, private_token, one_ticket_per_email, require_instagram, require_phone, background_url, flyer_url, direccion, payment_mode, mp_surcharge_pct, cowork_day, exterior_habilitado, exterior_datos_usd, exterior_datos_eur, precio_usd, precio_eur')
         .eq(isSlug ? 'slug' : 'id', eventParam)
         .is('closed_at', null)
         .single()
@@ -309,6 +321,11 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
         payment_mode: (data.payment_mode ?? 'transferencia') as PaymentMode,
         mp_surcharge_pct: Number(data.mp_surcharge_pct ?? 0),
         cowork_day: data.cowork_day === true,
+        exterior_habilitado: data.exterior_habilitado === true,
+        exterior_datos_usd: data.exterior_datos_usd ?? null,
+        exterior_datos_eur: data.exterior_datos_eur ?? null,
+        precio_usd: data.precio_usd == null ? null : Number(data.precio_usd),
+        precio_eur: data.precio_eur == null ? null : Number(data.precio_eur),
       })
 
       // Con 'ambos' se arranca en transferencia, que es la primera opcion del
@@ -322,7 +339,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
       // esa RPC obliga a recrearla, y la usa también la web de Manso Club.
       const { data: valesData } = await supabase
         .from('event_ticket_types')
-        .select('id, vales_comida, vales_bebida, vales_trago, opciones_vales')
+        .select('id, vales_comida, vales_bebida, vales_trago, opciones_vales, precio_usd, precio_eur')
         .eq('event_id', data.id)
       const valesPorTipo = new Map((valesData ?? []).map(v => [v.id, v]))
       const lista = ((tiposData ?? []) as TipoPublico[]).map(t => {
@@ -333,6 +350,8 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
           vales_comida: v?.vales_comida ?? 0,
           vales_bebida: v?.vales_bebida ?? 0,
           vales_trago: v?.vales_trago ?? 0,
+          precio_usd: v?.precio_usd == null ? null : Number(v.precio_usd),
+          precio_eur: v?.precio_eur == null ? null : Number(v.precio_eur),
           // Sólo las de un vale que el tipo trae: mismo criterio que el servidor.
           opciones_vales: Object.fromEntries(
             Object.entries(limpiarOpciones(v?.opciones_vales)).filter(([tipo]) => (v?.[`vales_${tipo as TipoVale}`] ?? 0) > 0)
@@ -373,8 +392,38 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
         tipoSel.disponibles_unidades ?? CANTIDAD_MAX_SIN_TOPE,
       ))
     : 1
+  // Pago desde el exterior: una moneda se ofrece si el evento tiene la cuenta
+  // cargada y alguna entrada a la venta tiene precio en esa moneda. Se mira
+  // el evento entero y no el tipo elegido: si no, la opción aparecía y
+  // desaparecía al cambiar de tipo y la página volvía sola a pesos. Es sólo
+  // para mostrar: el servidor vuelve a validar todo y pone el precio.
+  const precioEn = (
+    m: MonedaExterior,
+    fila: { precio_usd: number | null; precio_eur: number | null } | null | undefined,
+  ): number | null => {
+    const p = m === 'USD' ? fila?.precio_usd : fila?.precio_eur
+    return p && p > 0 ? p : null
+  }
+  const monedasExterior = activeEvent?.is_paid && activeEvent.exterior_habilitado
+    ? MONEDAS_EXTERIOR.filter(m =>
+        (m === 'USD' ? activeEvent.exterior_datos_usd : activeEvent.exterior_datos_eur)?.trim() &&
+        (conTipos
+          ? tipos.some(t => t.estado_efectivo === 'en_venta' && precioEn(m, t) !== null)
+          : precioEn(m, activeEvent) !== null))
+    : []
+  const aceptaExterior = monedasExterior.length > 0
+  const pagandoDesdeExterior = metodoPago === 'exterior' && aceptaExterior
+  const monedaPago: MonedaExterior = monedasExterior.includes(monedaExt) ? monedaExt : monedasExterior[0] ?? 'USD'
+  const monedaMostrada = pagandoDesdeExterior ? monedaPago : 'ARS'
+  // El tipo elegido no se vende en esa moneda: se frena el envío (el tipo
+  // aparece deshabilitado en la lista).
+  const tipoSinPrecioExterior = pagandoDesdeExterior && conTipos && !!tipoSel && precioEn(monedaPago, tipoSel) === null
+  const datosCuentaExt = parsearDatosCuenta(monedaPago === 'USD' ? activeEvent?.exterior_datos_usd : activeEvent?.exterior_datos_eur)
+
   // Con tipos, el precio es el del tipo (por unidad: un pack es una unidad).
-  const basePrice = conTipos ? tipoSel?.precio ?? 0 : activeEvent?.regular_ticket_price ?? 0
+  const basePrice = pagandoDesdeExterior
+    ? precioEn(monedaPago, conTipos ? tipoSel : activeEvent) ?? 0
+    : conTipos ? tipoSel?.precio ?? 0 : activeEvent?.regular_ticket_price ?? 0
   const surcharge = activeEvent?.mp_surcharge_pct ?? 0
 
   // El recargo sólo aplica al pagar con MP. Este cálculo es espejo del que
@@ -441,7 +490,8 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
     const eleccionesQr = valesAElegir.length > 0
       ? Array.from({ length: totalEntradas }, (_, i) => elecciones[i] ?? {})
       : undefined
-    const firma = JSON.stringify([tipoSel.id, cantidad, email.trim().toLowerCase(), validNames, eleccionesQr])
+    // La moneda va en la firma: cambiarla es otro pedido, no un reintento.
+    const firma = JSON.stringify([tipoSel.id, cantidad, email.trim().toLowerCase(), validNames, eleccionesQr, monedaMostrada])
     if (orderRef.current?.firma !== firma) {
       orderRef.current = { firma, ref: crypto.randomUUID() }
     }
@@ -539,6 +589,11 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
       return
     }
 
+    if (tipoSinPrecioExterior) {
+      setError(`"${tipoSel?.nombre}" no se vende en ${monedaPago}. Elegí otra entrada.`)
+      return
+    }
+
     if (requiereComprobante && !receiptUrl) {
       setError('Subí el comprobante de pago para continuar')
       return
@@ -563,6 +618,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
           private_token: activeEvent.is_private ? activeEvent.private_token : undefined,
           instagram: activeEvent.require_instagram ? instagram.trim() : undefined,
           phone: activeEvent.require_phone ? phone.trim() : undefined,
+          moneda: pagandoDesdeExterior ? monedaPago : undefined,
           // El precio no se manda: lo resuelve el servidor desde la DB.
         })
       })
@@ -663,10 +719,10 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
             <div className="mt-2 space-y-1">
               {!conTipos && (
                 <p className="text-terra-400 text-sm font-medium">
-                  Entrada general · ${ticketPrice.toLocaleString('es-AR')}
+                  Entrada general · {formatearPlata(ticketPrice, monedaMostrada)}
                 </p>
               )}
-              {!pagandoConMp && (
+              {!pagandoConMp && !pagandoDesdeExterior && (
                 <div className="inline-block bg-white/5 border border-white/20 rounded-xl px-5 py-2.5">
                   <span className="text-white font-bold text-sm">Alias: </span>
                   <span className="text-white font-mono font-semibold tracking-wide">{activeEvent.ticket_alias_pago || venueConfig?.alias_pago || 'MANSO.CLUB'}</span>
@@ -713,7 +769,8 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                 <div className="space-y-2">
                   <label className="text-white/70 text-xs font-medium block">Tipo de entrada</label>
                   {tipos.map(t => {
-                    const disponible = t.estado_efectivo === 'en_venta'
+                    const precioExt = pagandoDesdeExterior ? precioEn(monedaPago, t) : null
+                    const disponible = t.estado_efectivo === 'en_venta' && (!pagandoDesdeExterior || precioExt !== null)
                     const elegido = t.id === tipoId
                     return (
                       <button
@@ -730,7 +787,11 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                         <span className="flex items-baseline justify-between gap-3">
                           <span className="text-sm font-semibold">{t.nombre}</span>
                           <span className="text-sm font-medium whitespace-nowrap">
-                            {disponible ? `$${t.precio.toLocaleString('es-AR')}` : ETIQUETA_ESTADO[t.estado_efectivo]}
+                            {t.estado_efectivo !== 'en_venta'
+                              ? ETIQUETA_ESTADO[t.estado_efectivo]
+                              : pagandoDesdeExterior
+                                ? precioExt !== null ? formatearPlata(precioExt, monedaPago) : `No ${monedaPago}`
+                                : `$${t.precio.toLocaleString('es-AR')}`}
                           </span>
                         </span>
                         {t.descripcion && <span className="block text-xs text-gray-400 mt-0.5">{t.descripcion}</span>}
@@ -897,11 +958,12 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                 <>
                   <div className="border-t border-white/20" />
 
-                  {/* Selector visible sólo cuando el evento acepta las dos vías */}
-                  {aceptaMp && aceptaTransferencia && (
+                  {/* Selector visible sólo cuando el evento acepta más de una vía */}
+                  {[aceptaMp, aceptaTransferencia, aceptaExterior].filter(Boolean).length > 1 && (
                     <div className="space-y-2">
                       <p className="text-white/70 text-xs font-medium">¿Cómo querés pagar?</p>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className={`grid gap-2 ${[aceptaMp, aceptaTransferencia, aceptaExterior].filter(Boolean).length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                        {aceptaTransferencia && (
                         <button
                           type="button"
                           onClick={() => setMetodoPago('transferencia')}
@@ -913,6 +975,8 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                         >
                           Transferencia
                         </button>
+                        )}
+                        {aceptaMp && (
                         <button
                           type="button"
                           onClick={() => setMetodoPago('mercadopago')}
@@ -924,6 +988,83 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                         >
                           Mercado Pago
                         </button>
+                        )}
+                        {aceptaExterior && (
+                          <button
+                            type="button"
+                            onClick={() => setMetodoPago('exterior')}
+                            className={`rounded-2xl py-3 px-3 text-sm font-semibold transition-all active:scale-95 border leading-tight ${
+                              metodoPago === 'exterior'
+                                ? 'bg-terra-600 border-terra-500 text-white'
+                                : 'bg-white/5 border-white/25 text-gray-300 hover:bg-white/10'
+                            }`}
+                          >
+                            <span className="flex items-center justify-center gap-1.5">
+                              <Globe size={14} aria-hidden /> Exterior
+                            </span>
+                            <span className="block text-[10px] font-normal opacity-80">From abroad</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {pagandoDesdeExterior && (
+                    <div className="space-y-3">
+                      {monedasExterior.length > 1 && (
+                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Moneda / Currency">
+                          {monedasExterior.map(m => (
+                            <button
+                              key={m}
+                              type="button"
+                              role="radio"
+                              aria-checked={monedaPago === m}
+                              onClick={() => setMonedaExt(m)}
+                              className={`rounded-2xl py-2.5 px-3 text-sm font-semibold transition-all active:scale-95 border ${
+                                monedaPago === m
+                                  ? 'bg-white text-black border-white'
+                                  : 'bg-white/5 border-white/25 text-gray-300 hover:bg-white/10'
+                              }`}
+                            >
+                              {RED_EXTERIOR[m].titulo}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="bg-white/5 border border-white/20 rounded-2xl p-4 space-y-3">
+                        <p className="text-white text-xs font-semibold uppercase tracking-wide">
+                          {RED_EXTERIOR[monedaPago].titulo} · Bank details
+                        </p>
+                        <dl className="space-y-2">
+                          {datosCuentaExt.map((d, i) => {
+                            const clave = `${monedaPago}-${i}`
+                            return (
+                              <div key={clave} className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  {d.etiqueta && <dt className="text-gray-400 text-[11px]">{d.etiqueta}</dt>}
+                                  <dd className="text-white text-sm font-mono break-all">{d.valor}</dd>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(valorParaCopiar(d))
+                                    setCopiado(clave)
+                                    setTimeout(() => setCopiado(c => (c === clave ? null : c)), 1500)
+                                  }}
+                                  aria-label={`Copiar ${d.etiqueta || d.valor}`}
+                                  className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center text-gray-400 hover:text-white"
+                                >
+                                  {copiado === clave ? <Check size={16} className="text-olive-300" /> : <Copy size={16} />}
+                                </button>
+                              </div>
+                            )
+                          })}
+                        </dl>
+                        <p className="text-gray-400 text-xs leading-relaxed">{RED_EXTERIOR[monedaPago].aclaracion}</p>
+                        <p className="text-gray-400 text-xs leading-relaxed">
+                          Transfer the exact amount, then upload the receipt below. Your ticket is emailed once we confirm the payment.
+                          <span className="block mt-1 text-gray-500">Transferí el monto exacto y subí el comprobante. La entrada te llega por mail cuando confirmamos el pago.</span>
+                        </p>
                       </div>
                     </div>
                   )}
@@ -932,14 +1073,14 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                     <div className="bg-terra-950/40 border border-terra-800/40 rounded-2xl p-4 space-y-2">
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-300">{conTipos && tipoSel ? tipoSel.nombre : 'Entradas'}</span>
-                        <span className="text-white font-medium">{unidades} × ${ticketPrice.toLocaleString('es-AR')}</span>
+                        <span className="text-white font-medium">{unidades} × {formatearPlata(ticketPrice, monedaMostrada)}</span>
                       </div>
                       <div className="border-t border-terra-800/30 pt-2 flex justify-between">
                         <span className="text-white font-semibold">Total a pagar</span>
-                        <span className="text-terra-300 font-bold text-lg">${totalAmount.toLocaleString('es-AR')}</span>
+                        <span className="text-terra-300 font-bold text-lg">{formatearPlata(totalAmount, monedaMostrada)}</span>
                       </div>
 
-                      {!pagandoConMp && (activeEvent.ticket_alias_pago || venueConfig?.alias_pago || activeEvent.ticket_cbu_pago || venueConfig?.cbu_pago) && (
+                      {!pagandoConMp && !pagandoDesdeExterior && (activeEvent.ticket_alias_pago || venueConfig?.alias_pago || activeEvent.ticket_cbu_pago || venueConfig?.cbu_pago) && (
                         <div className="mt-3 pt-3 border-t border-terra-800/30 text-xs space-y-1">
                           <p className="text-gray-400 font-medium mb-1">Datos para transferencia:</p>
                           {(activeEvent.ticket_alias_pago || venueConfig?.alias_pago) && (
@@ -1049,7 +1190,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
               ) : (
                 <button
                   type="submit"
-                  disabled={submitting || !email.trim() || nombresFaltantes || eleccionesFaltantes || (conTipos && tipoSel?.estado_efectivo !== 'en_venta') || (requiereComprobante && !receiptUrl) || (activeEvent.require_instagram && !instagram.trim()) || (activeEvent.require_phone && !phone.trim())}
+                  disabled={submitting || !email.trim() || nombresFaltantes || eleccionesFaltantes || (conTipos && tipoSel?.estado_efectivo !== 'en_venta') || tipoSinPrecioExterior || (requiereComprobante && !receiptUrl) || (activeEvent.require_instagram && !instagram.trim()) || (activeEvent.require_phone && !phone.trim())}
                   className="w-full bg-terra-600 hover:bg-terra-500 disabled:bg-white/10 disabled:text-gray-400 text-white font-semibold py-4 rounded-2xl transition-all active:scale-95 text-sm"
                 >
                   {submitting

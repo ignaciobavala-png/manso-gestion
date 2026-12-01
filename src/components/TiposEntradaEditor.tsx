@@ -34,6 +34,8 @@ function resumen(t: TipoDraft): string {
   const partes: string[] = []
   const precio = Number(t.precio)
   partes.push(t.precio.trim() && precio > 0 ? `$${precio.toLocaleString('es-AR')}` : 'Gratis')
+  if (t.precioUsd.trim()) partes.push(`US$ ${t.precioUsd.trim()}`)
+  if (t.precioEur.trim()) partes.push(`€ ${t.precioEur.trim()}`)
   const porUnidad = entero(t.entradasPorUnidad) ?? 1
   if (porUnidad > 1) partes.push(`pack x${porUnidad}`)
   const cupo = entero(t.cupo)
@@ -76,7 +78,12 @@ function Contador({ emoji, etiqueta, ayuda, valor, onChange }: {
   )
 }
 
-export default function TiposEntradaEditor({ tipos, onChange }: { tipos: TipoDraft[]; onChange: (tipos: TipoDraft[]) => void }) {
+export default function TiposEntradaEditor({ tipos, onChange, exterior = false }: {
+  tipos: TipoDraft[]
+  onChange: (tipos: TipoDraft[]) => void
+  /** Pago desde el exterior prendido en el evento: muestra los precios en USD y EUR. */
+  exterior?: boolean
+}) {
   const cambiar = (key: string, cambios: Partial<TipoDraft>) =>
     onChange(tipos.map(t => (t.key === key ? { ...t, ...cambios } : t)))
 
@@ -159,6 +166,21 @@ export default function TiposEntradaEditor({ tipos, onChange }: { tipos: TipoDra
                   onWheel={e => e.currentTarget.blur()}
                   placeholder="Sin tope" className={`${inputClass} mt-1`} />
               </label>
+              {exterior && (['USD', 'EUR'] as const).map(m => {
+                const campo = m === 'USD' ? 'precioUsd' : 'precioEur'
+                return (
+                  <label key={m} className="text-xs text-gray-400">
+                    Precio en {m}{esPack ? ' (el pack)' : ''}
+                    {/* Texto y no number: acepta "23,50". Vacío = no se vende en esa moneda. */}
+                    <span className="relative block mt-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" aria-hidden>{m === 'USD' ? 'US$' : '€'}</span>
+                      <input type="text" inputMode="decimal" value={t[campo]}
+                        onChange={e => cambiar(t.key, { [campo]: e.target.value })}
+                        placeholder="No se vende" className={`${inputClass} ${m === 'USD' ? 'pl-11' : 'pl-7'}`} />
+                    </span>
+                  </label>
+                )
+              })}
             </div>
 
             {/* Pack: un nombre, varios QR. Apagado = 1 entrada por unidad. */}

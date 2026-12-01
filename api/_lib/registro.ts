@@ -44,6 +44,11 @@ export interface RegistroInput {
    * mismo orden en que salen los QR: {"comida": "Tacos…", "bebida": "Vino"}.
    */
   elecciones?: Record<string, string>[]
+  /**
+   * Pago desde el exterior (migración 058). Sin esto, pesos. El precio en esa
+   * moneda sale de la DB, igual que el de pesos.
+   */
+  moneda?: 'USD' | 'EUR'
 }
 
 export interface TicketResult {
@@ -69,6 +74,8 @@ export interface TipoRow {
   vales_bebida: number
   vales_trago: number
   opciones_vales: Record<string, unknown> | null
+  precio_usd: number | null
+  precio_eur: number | null
 }
 
 export interface EventRow {
@@ -86,6 +93,11 @@ export interface EventRow {
   regular_ticket_price: number
   payment_mode: string
   mp_surcharge_pct: number
+  exterior_habilitado: boolean
+  exterior_datos_usd: string | null
+  exterior_datos_eur: string | null
+  precio_usd: number | null
+  precio_eur: number | null
 }
 
 export type RegistroResult =
@@ -95,7 +107,8 @@ export type RegistroResult =
 const EVENT_COLUMNS =
   'id, name, closed_at, registrations_open, max_capacity, is_private, private_token, ' +
   'one_ticket_per_email, require_instagram, require_phone, is_paid, regular_ticket_price, ' +
-  'payment_mode, mp_surcharge_pct'
+  'payment_mode, mp_surcharge_pct, exterior_habilitado, exterior_datos_usd, exterior_datos_eur, ' +
+  'precio_usd, precio_eur'
 
 export function anonClient(): SupabaseClient {
   return createClient(
@@ -199,6 +212,16 @@ export async function registrarTickets(input: RegistroInput): Promise<RegistroRe
     return { ok: false, status: 400, error: 'El teléfono es obligatorio para este evento' }
   }
 
+  if (input.moneda !== undefined) {
+    const error = validarExterior(input, event)
+    if (error) return { ok: false, status: 400, error }
+  } else if (event.is_paid && input.payment_provider === 'transferencia' && event.payment_mode === 'mercadopago') {
+    // Un evento sólo-MP no acepta transferencias en pesos: sin esto, un POST
+    // directo a /api/registro-entrada dejaba una entrada pendiente por un
+    // medio que el evento no ofrece.
+    return { ok: false, status: 400, error: 'Este evento se paga con Mercado Pago' }
+  }
+
   // Evento con tipos de entrada (039): el precio, el cupo y la idempotencia
   // salen del tipo y del order_ref. Un pedido sin tipo para un evento que sí
   // los tiene se rechaza: se vendería a regular_ticket_price salteando el
@@ -279,7 +302,13 @@ export async function registrarTickets(input: RegistroInput): Promise<RegistroRe
   // cualquiera podría registrarse declarando que la entrada salía $1 y el
   // reporte de ingresos cerraría contra ese número inventado.
   // El flujo de MP lo pisa después con el precio con recargo.
-  const precioUnitario = event.is_paid ? event.regular_ticket_price : null
+  const moneda = input.moneda ?? 'ARS'
+  const precioUnitario = !event.is_paid
+    ? null
+    : moneda === 'ARS' ? event.regular_ticket_price : precioExterior(event, moneda)
+  if (event.is_paid && moneda !== 'ARS' && precioUnitario === null) {
+    return { ok: false, status: 400, error: `Esta entrada no se vende en ${moneda}` }
+  }
 
   // Un solo INSERT para todas: si el trigger de capacidad rechaza una, no
   // queda ninguna (antes se insertaban de a una y un grupo podía quedar por
@@ -297,6 +326,7 @@ export async function registrarTickets(input: RegistroInput): Promise<RegistroRe
     payment_provider: payment_provider ?? null,
     mp_external_reference: mp_external_reference ?? null,
     mp_expires_at: input.mp_expires_at ?? null,
+    moneda,
   }))
 
   const { error } = await adminSupabase.from('ticket_registrations').insert(filas)
@@ -328,6 +358,25 @@ function esReservada(r: EstadoFila): boolean {
   if (r.payment_provider === 'mercadopago') return vence !== null && vence > Date.now()
   if (r.payment_provider === 'web') return vence === null || vence > Date.now()
   return false
+}
+
+/** Precio en USD/EUR de un evento sin tipos o de un tipo. null = no se vende en esa moneda. */
+function precioExterior(
+  fila: { precio_usd: number | null; precio_eur: number | null },
+  moneda: 'USD' | 'EUR'
+): number | null {
+  const p = Number(moneda === 'USD' ? fila.precio_usd : fila.precio_eur)
+  return Number.isFinite(p) && p > 0 ? p : null
+}
+
+/** El pago desde el exterior tiene que estar prendido y con la cuenta de esa moneda cargada. */
+function validarExterior(input: RegistroInput, event: EventRow): string | null {
+  if (input.moneda !== 'USD' && input.moneda !== 'EUR') return 'Moneda inválida'
+  if (!event.is_paid || !event.exterior_habilitado) return 'Este evento no acepta pagos desde el exterior'
+  const datos = input.moneda === 'USD' ? event.exterior_datos_usd : event.exterior_datos_eur
+  if (!datos?.trim()) return `Este evento no acepta pagos en ${input.moneda}`
+  if (input.payment_provider !== 'transferencia') return 'El pago desde el exterior es por transferencia'
+  return null
 }
 
 /** Errores del trigger de capacidad (P0001) a un mensaje para la persona. */
@@ -431,7 +480,7 @@ async function registrarConTipo(
 
   const { data: tipo } = await admin
     .from('event_ticket_types')
-    .select('id, event_id, nombre, precio, entradas_por_unidad, max_por_compra, estado, activo, vales_comida, vales_bebida, vales_trago, opciones_vales')
+    .select('id, event_id, nombre, precio, entradas_por_unidad, max_por_compra, estado, activo, vales_comida, vales_bebida, vales_trago, opciones_vales, precio_usd, precio_eur')
     .eq('id', input.ticket_type_id!)
     .eq('event_id', event.id)
     .maybeSingle<TipoRow>()
@@ -496,8 +545,14 @@ async function registrarConTipo(
   }
 
   // El precio sale del tipo en la DB, nunca del body. MP lo pisa después con
-  // el recargo (api/mp/preferencia.ts).
-  const precios = event.is_paid ? prorratear(tipo.precio, porUnidad) : null
+  // el recargo (api/mp/preferencia.ts). Desde el exterior, el del tipo en esa
+  // moneda; un tipo sin precio en esa moneda no se vende así.
+  const moneda = input.moneda ?? 'ARS'
+  const precioUnidad = moneda === 'ARS' ? tipo.precio : precioExterior(tipo, moneda)
+  if (event.is_paid && precioUnidad === null) {
+    return { ok: false, status: 400, error: `"${tipo.nombre}" no se vende en ${moneda}` }
+  }
+  const precios = event.is_paid && precioUnidad !== null ? prorratear(precioUnidad, porUnidad) : null
   const filas = []
   for (let u = 0; u < cantidad; u++) {
     for (let p = 0; p < porUnidad; p++) {
@@ -519,6 +574,7 @@ async function registrarConTipo(
         pack_pos: esPack ? p + 1 : null,
         pack_size: esPack ? porUnidad : null,
         eleccion_vales: elecciones[filas.length],
+        moneda,
       })
     }
   }

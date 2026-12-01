@@ -1,6 +1,5 @@
 import type { FilaConteoTipo } from '../lib/conteoPorTipo'
-
-const plata = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`
+import { formatearPlata } from '../lib/pagoExterior'
 
 interface Props {
   filas: FilaConteoTipo[]
@@ -21,7 +20,7 @@ export default function ConteoPorTipo({ filas, className = '', seleccionada = nu
             <span className="text-gray-300 text-xs truncate">
               {f.nombre}
               {f.precio !== undefined && (
-                <span className="text-gray-400"> · {plata(f.precio)}{f.esPack ? ' c/u' : ''}</span>
+                <span className="text-gray-400"> · {formatearPlata(f.moneda && f.moneda !== 'ARS' ? f.precio : Math.round(f.precio), f.moneda)}{f.esPack ? ' c/u' : ''}</span>
               )}
             </span>
             <span className="text-xs whitespace-nowrap">

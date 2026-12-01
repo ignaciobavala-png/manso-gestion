@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { parsearDecimal } from './mercadopago'
 import { limpiarOpciones, type OpcionesVales } from './vales'
+import { precioExteriorDeInput } from './pagoExterior'
 
 /**
  * ABM de tipos de entrada de un evento (migración 039): Early Bird, General,
@@ -20,6 +21,9 @@ export interface TipoDraft {
   nombre: string
   descripcion: string
   precio: string
+  /** Precio desde el exterior (migración 058). Vacío = no se vende en esa moneda. */
+  precioUsd: string
+  precioEur: string
   entradasPorUnidad: string
   cupo: string
   maxPorCompra: string
@@ -52,6 +56,8 @@ export function tipoVacio(): TipoDraft {
     nombre: '',
     descripcion: '',
     precio: '',
+    precioUsd: '',
+    precioEur: '',
     entradasPorUnidad: '1',
     cupo: '',
     maxPorCompra: '',
@@ -71,7 +77,7 @@ export async function cargarTipos(eventId: string): Promise<TipoDraft[]> {
   const [{ data: tipos }, { data: conteos }] = await Promise.all([
     supabase
       .from('event_ticket_types')
-      .select('id, nombre, descripcion, precio, entradas_por_unidad, cupo, max_por_compra, estado, activo, orden, vales_comida, vales_bebida, vales_trago, opciones_vales')
+      .select('id, nombre, descripcion, precio, entradas_por_unidad, cupo, max_por_compra, estado, activo, orden, vales_comida, vales_bebida, vales_trago, opciones_vales, precio_usd, precio_eur')
       .eq('event_id', eventId)
       .order('orden')
       .order('created_at'),
@@ -90,6 +96,8 @@ export async function cargarTipos(eventId: string): Promise<TipoDraft[]> {
       nombre: t.nombre,
       descripcion: t.descripcion ?? '',
       precio: String(Number(t.precio)),
+      precioUsd: t.precio_usd === null ? '' : String(Number(t.precio_usd)),
+      precioEur: t.precio_eur === null ? '' : String(Number(t.precio_eur)),
       entradasPorUnidad: String(t.entradas_por_unidad),
       cupo: t.cupo === null ? '' : String(t.cupo),
       maxPorCompra: t.max_por_compra === null ? '' : String(t.max_por_compra),
@@ -131,6 +139,9 @@ export function validarTipos(tipos: TipoDraft[], esPago: boolean): string | null
     const precio = parsearDecimal(t.precio)
     if (isNaN(precio) || precio < 0) return `${nombre}: el precio no es válido`
     if (esPago && t.activo && precio <= 0) return `${nombre}: el precio tiene que ser mayor a 0`
+    for (const [v, m] of [[t.precioUsd, 'USD'], [t.precioEur, 'EUR']] as const) {
+      if (v.trim() && precioExteriorDeInput(v) === null) return `${nombre}: el precio en ${m} no es válido`
+    }
     const porUnidad = entero(t.entradasPorUnidad)
     if (porUnidad === null || isNaN(porUnidad) || porUnidad < 1) return `${nombre}: las entradas por unidad tienen que ser 1 o más`
     const cupo = entero(t.cupo)
@@ -170,6 +181,8 @@ export async function guardarTipos(eventId: string, tipos: TipoDraft[], idsOrigi
     nombre: t.nombre.trim(),
     descripcion: t.descripcion.trim() || null,
     precio: parsearDecimal(t.precio) || 0,
+    precio_usd: precioExteriorDeInput(t.precioUsd),
+    precio_eur: precioExteriorDeInput(t.precioEur),
     entradas_por_unidad: entero(t.entradasPorUnidad) ?? 1,
     cupo: entero(t.cupo),
     max_por_compra: entero(t.maxPorCompra),

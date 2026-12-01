@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { esVendida, esReservada, type EstadoEntrada } from './entradas'
+import type { Moneda } from './pagoExterior'
 
 /**
  * Desglose de entradas por tipo (migración 039), con las vendidas por la web
@@ -19,6 +20,8 @@ export interface FilaConteoTipo {
   precio?: number
   /** El tipo es un pack: el precio es por entrada, no por pack. */
   esPack?: boolean
+  /** Moneda del precio (migración 058). Sin esto, pesos. */
+  moneda?: Moneda
 }
 
 const SIN_TIPO = 'Sin tipo'
@@ -67,6 +70,8 @@ export function contarPorTanda(
     origen: string
     price_per_ticket: number | null
     pack_size: number | null
+    /** Las pagadas desde el exterior son otra tanda: su precio no está en pesos. */
+    moneda?: Moneda | null
   })[]
 ): FilaConteoTipo[] {
   if (!rows.some(r => r.ticket_type_nombre)) return []
@@ -77,8 +82,9 @@ export function contarPorTanda(
     const precio = r.price_per_ticket === null || r.price_per_ticket === undefined
       ? undefined
       : Math.round(Number(r.price_per_ticket))
-    const clave = `${nombre}|${precio ?? ''}`
-    const fila = porClave.get(clave) ?? { clave, nombre, vendidas: 0, vendidasWeb: 0, reservadas: 0, precio }
+    const moneda = r.moneda ?? 'ARS'
+    const clave = claveTanda(r)
+    const fila = porClave.get(clave) ?? { clave, nombre, vendidas: 0, vendidasWeb: 0, reservadas: 0, precio, moneda }
     if ((r.pack_size ?? 0) > 1) fila.esPack = true
     if (esVendida(r)) {
       fila.vendidas++
@@ -90,14 +96,18 @@ export function contarPorTanda(
   }
   return [...porClave.values()]
     .filter(f => f.vendidas + f.reservadas > 0)
-    // De la tanda más barata a la más cara; sin precio, al final.
-    .sort((a, b) => (a.precio ?? Infinity) - (b.precio ?? Infinity))
+    // Pesos primero; dentro de cada moneda, de la tanda más barata a la más
+    // cara; sin precio, al final.
+    .sort((a, b) => (a.moneda === 'ARS' ? 0 : 1) - (b.moneda === 'ARS' ? 0 : 1)
+      || (a.moneda ?? '').localeCompare(b.moneda ?? '')
+      || (a.precio ?? Infinity) - (b.precio ?? Infinity))
 }
 
 /** Misma clave que usa contarPorTanda, para filtrar la lista por una tanda. */
-export function claveTanda(r: { ticket_type_nombre: string | null; price_per_ticket: number | null }): string {
+export function claveTanda(r: { ticket_type_nombre: string | null; price_per_ticket: number | null; moneda?: Moneda | null }): string {
   const precio = r.price_per_ticket === null || r.price_per_ticket === undefined ? '' : Math.round(Number(r.price_per_ticket))
-  return `${r.ticket_type_nombre ?? SIN_TIPO}|${precio}`
+  const moneda = r.moneda && r.moneda !== 'ARS' ? `|${r.moneda}` : ''
+  return `${r.ticket_type_nombre ?? SIN_TIPO}|${precio}${moneda}`
 }
 
 interface FilaVista {

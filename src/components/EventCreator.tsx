@@ -104,6 +104,13 @@ export default function EventCreator({ onCreated, coworkPorDefecto = false }: Pr
         // Un evento gratuito no tiene medio de pago que elegir.
         payment_mode: isPaid ? paymentMode : 'transferencia',
         mp_surcharge_pct: isPaid && paymentMode !== 'transferencia' ? surcharge : 0,
+        // El pago desde el exterior nace apagado: se prende desde el editor
+        // con la cuenta y los precios cargados.
+        exterior_habilitado: false,
+        exterior_datos_usd: null,
+        exterior_datos_eur: null,
+        precio_usd: null,
+        precio_eur: null,
         is_active: true,
         registrations_open: true,
         max_capacity: null,

@@ -8,6 +8,7 @@ import TiposEntradaEditor from './TiposEntradaEditor'
 import { cargarTipos, guardarTipos, precioDesde, validarTipos, type TipoDraft } from '../lib/tiposEntrada'
 import { FilaInterruptor, inputEvento, MasOpciones, OpcionTarjetas, Seccion } from './formEvento'
 import { OPCIONES_PAGO, type PaymentMode } from '../lib/opcionesPago'
+import { precioExteriorDeInput } from '../lib/pagoExterior'
 
 interface Event {
   id: string
@@ -29,6 +30,11 @@ interface Event {
   direccion?: string | null
   payment_mode?: PaymentMode
   mp_surcharge_pct?: number
+  exterior_habilitado?: boolean
+  exterior_datos_usd?: string | null
+  exterior_datos_eur?: string | null
+  precio_usd?: number | null
+  precio_eur?: number | null
 }
 
 interface Props {
@@ -65,7 +71,12 @@ export default function EventEditor({ event, onDone }: Props) {
     cbuPago: event.ticket_cbu_pago ?? '',
     maxCapacity: event.max_capacity !== null ? String(event.max_capacity) : '',
     mpSurcharge: String(event.mp_surcharge_pct ?? 0),
+    exteriorDatosUsd: event.exterior_datos_usd ?? '',
+    exteriorDatosEur: event.exterior_datos_eur ?? '',
+    precioUsd: event.precio_usd == null ? '' : String(Number(event.precio_usd)),
+    precioEur: event.precio_eur == null ? '' : String(Number(event.precio_eur)),
   })
+  const [exterior, setExterior] = useState(event.exterior_habilitado ?? false)
   const [isPaid, setIsPaid] = useState(event.is_paid)
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(event.payment_mode ?? 'transferencia')
   const [isPrivate, setIsPrivate] = useState(event.is_private)
@@ -135,6 +146,29 @@ export default function EventEditor({ event, onDone }: Props) {
       return
     }
 
+    // Pago desde el exterior: arranca apagado y se prende con los precios y
+    // la cuenta cargados. Una moneda se ofrece si tiene cuenta y precio.
+    for (const [v, m] of [[form.precioUsd, 'USD'], [form.precioEur, 'EUR']] as const) {
+      if (v.trim() && precioExteriorDeInput(v) === null) {
+        setAlertModal({ isOpen: true, message: `El precio en ${m} no es válido`, type: 'warning' })
+        return
+      }
+    }
+    if (isPaid && exterior) {
+      const hayCuenta = !!(form.exteriorDatosUsd.trim() || form.exteriorDatosEur.trim())
+      const hayPrecio = conTipos
+        ? tipos.some(t => t.activo && (precioExteriorDeInput(t.precioUsd) || precioExteriorDeInput(t.precioEur)))
+        : !!(precioExteriorDeInput(form.precioUsd) || precioExteriorDeInput(form.precioEur))
+      if (!hayCuenta || !hayPrecio) {
+        setAlertModal({
+          isOpen: true,
+          message: 'Para prender el pago desde el exterior cargá los datos de al menos una cuenta (USD o EUR) y su precio.',
+          type: 'warning',
+        })
+        return
+      }
+    }
+
     // Un evento gratuito no tiene medio de pago que elegir.
     const modoPago: PaymentMode = isPaid ? paymentMode : 'transferencia'
 
@@ -160,6 +194,11 @@ export default function EventEditor({ event, onDone }: Props) {
         direccion: form.direccion.trim() || null,
         payment_mode: modoPago,
         mp_surcharge_pct: surcharge,
+        exterior_habilitado: isPaid && exterior,
+        exterior_datos_usd: form.exteriorDatosUsd.trim() || null,
+        exterior_datos_eur: form.exteriorDatosEur.trim() || null,
+        precio_usd: precioExteriorDeInput(form.precioUsd),
+        precio_eur: precioExteriorDeInput(form.precioEur),
       })
       if (tiposCargados) {
         await guardarTipos(event.id, tipos, idsTiposOriginales)
@@ -407,6 +446,56 @@ export default function EventEditor({ event, onDone }: Props) {
                 </div>
               </MasOpciones>
             )}
+
+            <FilaInterruptor
+              texto="Pago desde el exterior (USD / EUR)"
+              activo={exterior}
+              onChange={setExterior}
+            />
+            {exterior && (
+              <div className="space-y-3 rounded-xl border border-white/10 bg-neutral-900/60 p-3">
+                <p className="text-xs text-gray-400">
+                  Transferencia en dólares (ACH) o euros (SEPA) con comprobante, igual que
+                  una transferencia local: la entrada sale cuando se verifica el pago.
+                  Una moneda se ofrece sólo si tiene cuenta cargada y precio.
+                </p>
+                {!conTipos && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['USD', 'EUR'] as const).map(m => {
+                      const campo = m === 'USD' ? 'precioUsd' : 'precioEur'
+                      return (
+                        <label key={m} className="text-xs text-gray-400">
+                          Precio en {m}
+                          <input type="text" inputMode="decimal" value={form[campo]}
+                            onChange={(e) => setForm(prev => ({ ...prev, [campo]: e.target.value }))}
+                            placeholder="No se vende"
+                            className={`${inputEvento} mt-1`}
+                          />
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+                {conTipos && (
+                  <p className="text-xs text-gray-400">Los precios en USD y EUR los pone cada etapa o pack, más abajo.</p>
+                )}
+                {(['USD', 'EUR'] as const).map(m => {
+                  const campo = m === 'USD' ? 'exteriorDatosUsd' : 'exteriorDatosEur'
+                  return (
+                    <label key={m} className="block text-xs text-gray-400">
+                      Cuenta en {m === 'USD' ? 'USD (ACH)' : 'EUR (SEPA)'}: un dato por línea, «Etiqueta: valor»
+                      <textarea value={form[campo]} rows={5}
+                        onChange={(e) => setForm(prev => ({ ...prev, [campo]: e.target.value }))}
+                        placeholder={m === 'USD'
+                          ? 'Account holder: …\nAccount number: …\nRouting number (ACH): …\nAccount type: …\nBank: …'
+                          : 'Account holder: …\nIBAN: …\nBIC: …\nBank: …'}
+                        className={`${inputEvento} mt-1 font-mono text-xs`}
+                      />
+                    </label>
+                  )
+                })}
+              </div>
+            )}
           </>
         )}
       </Seccion>
@@ -414,7 +503,7 @@ export default function EventEditor({ event, onDone }: Props) {
       {/* Tipos de entrada (039): etapas y packs con precio y cupo propios */}
       <Seccion numero={4} icono={<Ticket size={18} />} titulo="Etapas, packs y vales">
         {tiposCargados
-          ? <TiposEntradaEditor tipos={tipos} onChange={setTipos} />
+          ? <TiposEntradaEditor tipos={tipos} onChange={setTipos} exterior={isPaid && exterior} />
           : <p className="text-xs text-gray-400">Cargando…</p>}
       </Seccion>
 
