@@ -217,7 +217,7 @@ function Cartelera() {
 
 // ─── Formulario de registro ─────────────────────────────────────────────────
 
-function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = false }: { eventParam: string; isSlug?: boolean; privateToken?: string; permitirOtra?: boolean }) {
+function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = false, pagoExteriorInicial = false }: { eventParam: string; isSlug?: boolean; privateToken?: string; permitirOtra?: boolean; pagoExteriorInicial?: boolean }) {
   const navigate = useNavigate()
   const [activeEvent, setActiveEvent] = useState<ActiveEvent | null>(null)
   const [venueConfig, setVenueConfig] = useState<VenueConfig | null>(null)
@@ -417,6 +417,15 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   const monedaMostrada = pagandoDesdeExterior ? monedaPago : 'ARS'
   // El tipo elegido no se vende en esa moneda: se frena el envío (el tipo
   // aparece deshabilitado en la lista).
+  // ?pago=exterior (el botón "Pay from abroad" de la web de BLUR): arranca con
+  // Exterior elegido, una sola vez y sólo si el evento lo acepta.
+  const exteriorInicialAplicado = useRef(false)
+  useEffect(() => {
+    if (pagoExteriorInicial && aceptaExterior && !exteriorInicialAplicado.current) {
+      exteriorInicialAplicado.current = true
+      setMetodoPago('exterior')
+    }
+  }, [pagoExteriorInicial, aceptaExterior])
   const tipoSinPrecioExterior = pagandoDesdeExterior && conTipos && !!tipoSel && precioEn(monedaPago, tipoSel) === null
   const datosCuentaExt = parsearDatosCuenta(monedaPago === 'USD' ? activeEvent?.exterior_datos_usd : activeEvent?.exterior_datos_eur)
 
@@ -1301,8 +1310,10 @@ export default function RegistroEntrada() {
   // ?otra=1 lo pone el botón "Comprar otra entrada" de /mi-entrada: es la
   // señal de que el asistente quiere el formulario aunque ya tenga entradas.
   const otraParam = searchParams.get('otra') === '1'
+  // ?pago=exterior: llega desde el botón "Pay from abroad" de la web de BLUR.
+  const exteriorParam = searchParams.get('pago') === 'exterior'
 
-  if (slug) return <EventoForm key={slug} eventParam={slug} isSlug={true} privateToken={tokenParam} permitirOtra={otraParam} />
-  if (eventQueryParam) return <EventoForm key={eventQueryParam} eventParam={eventQueryParam} isSlug={false} privateToken={tokenParam} permitirOtra={otraParam} />
+  if (slug) return <EventoForm key={slug} eventParam={slug} isSlug={true} privateToken={tokenParam} permitirOtra={otraParam} pagoExteriorInicial={exteriorParam} />
+  if (eventQueryParam) return <EventoForm key={eventQueryParam} eventParam={eventQueryParam} isSlug={false} privateToken={tokenParam} permitirOtra={otraParam} pagoExteriorInicial={exteriorParam} />
   return <Cartelera />
 }

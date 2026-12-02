@@ -55,9 +55,13 @@ export function parsearDatosCuenta(texto: string | null | undefined): DatoCuenta
     .filter(d => d.valor)
 }
 
-/** Lo que se copia al portapapeles: un IBAN o un número de cuenta, sin espacios. */
+/**
+ * Lo que se copia al portapapeles: un IBAN o un número de cuenta, sin espacios.
+ * No alcanza con "account" en la etiqueta: "Account holder" y "Account type"
+ * llevan espacios que hay que respetar.
+ */
 export function valorParaCopiar(d: DatoCuenta): string {
-  return /iban|cuenta|account|ruta|routing|bic|swift/i.test(d.etiqueta) ? d.valor.replace(/\s+/g, '') : d.valor
+  return /iban|number|n[uú]mero|ruta|routing|bic|swift|cbu/i.test(d.etiqueta) ? d.valor.replace(/\s+/g, '') : d.valor
 }
 
 /** Parseo de un precio en USD/EUR del form: vacío o ≤ 0 = no se vende en esa moneda. */
