@@ -34,6 +34,7 @@ const Cartel = pagina(() => import('./pages/admin/Cartel'))
 const FotosBlur = pagina(() => import('./pages/admin/FotosBlur'))
 const BlurLayout = pagina(() => import('./pages/admin/blur/BlurLayout'))
 const Invitados = pagina(() => import('./pages/admin/blur/Invitados'))
+const StaffBlur = pagina(() => import('./pages/admin/blur/Staff'))
 const BarraBlur = pagina(() => import('./pages/admin/blur/Barra'))
 const Comandas = pagina(() => import('./pages/admin/blur/Comandas'))
 const Cocina = pagina(() => import('./pages/admin/blur/Cocina'))
@@ -160,6 +161,7 @@ function App() {
               <Route path="comandas" element={<Comandas />} />
               <Route path="cocina" element={<Cocina />} />
               <Route path="invitados" element={<ProtectedRoute requiredRole="control"><Invitados /></ProtectedRoute>} />
+              <Route path="staff" element={<ProtectedRoute requiredRole="control"><StaffBlur /></ProtectedRoute>} />
               <Route path="barra" element={<ProtectedRoute requiredRole="control"><BarraBlur /></ProtectedRoute>} />
               <Route path="fotos" element={<ProtectedRoute requiredRole="control"><FotosBlur /></ProtectedRoute>} />
             </Route>

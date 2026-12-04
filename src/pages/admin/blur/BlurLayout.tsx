@@ -16,6 +16,7 @@ const PESTANAS = [
   { to: '/admin/blur/comandas', texto: 'Comandas', staff: true },
   { to: '/admin/blur/cocina', texto: 'Cocina', staff: true },
   { to: '/admin/blur/invitados', texto: 'Invitados', staff: false },
+  { to: '/admin/blur/staff', texto: 'Staff', staff: false },
   { to: '/admin/blur/barra', texto: 'Carta', staff: false },
   { to: '/admin/blur/fotos', texto: 'Fotos y revelado', staff: false },
 ]
