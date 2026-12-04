@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { esVendida } from '../../lib/entradas'
+import { esStaff } from '../../lib/staff'
 
 interface Evento {
   id: string
@@ -19,6 +20,7 @@ interface Fila {
   mp_expires_at: string | null
   mp_net_amount: number | null
   mp_fee_amount: number | null
+  ticket_type_nombre: string | null
 }
 
 interface Resumen {
@@ -40,12 +42,13 @@ async function traerTodas(): Promise<Fila[]> {
   while (true) {
     const { data, error } = await supabase
       .from('ticket_registrations')
-      .select('event_id, is_banned, payment_provider, payment_verified, mp_expires_at, mp_net_amount, mp_fee_amount')
+      .select('event_id, is_banned, payment_provider, payment_verified, mp_expires_at, mp_net_amount, mp_fee_amount, ticket_type_nombre')
       .order('registered_at', { ascending: true })
       .range(from, from + PAGE_SIZE - 1)
     if (error) throw error
     if (!data || data.length === 0) break
-    todas.push(...(data as Fila[]))
+    // Las credenciales del staff (BLUR › Staff) no son ventas.
+    todas.push(...(data as Fila[]).filter(f => !esStaff(f)))
     if (data.length < PAGE_SIZE) break
     from += PAGE_SIZE
   }

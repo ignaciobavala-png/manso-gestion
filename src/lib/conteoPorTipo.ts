@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { esVendida, esReservada, type EstadoEntrada } from './entradas'
 import type { Moneda } from './pagoExterior'
+import { esStaff } from './staff'
 
 /**
  * Desglose de entradas por tipo (migración 039), con las vendidas por la web
@@ -121,10 +122,10 @@ interface FilaVista {
 
 /** Desglose de la vista, agrupado por evento. Vacío para eventos sin tipos. */
 export function agruparVista(data: FilaVista[]): Record<string, FilaConteoTipo[]> {
-  const conTipo = new Set(data.filter(d => d.ticket_type_id || d.ticket_type_nombre).map(d => d.event_id))
+  const conTipo = new Set(data.filter(d => (d.ticket_type_id || d.ticket_type_nombre) && !esStaff(d)).map(d => d.event_id))
   const out: Record<string, FilaConteoTipo[]> = {}
   for (const d of data) {
-    if (!conTipo.has(d.event_id) || d.vendidas + d.reservadas === 0) continue
+    if (!conTipo.has(d.event_id) || d.vendidas + d.reservadas === 0 || esStaff(d)) continue
     ;(out[d.event_id] ??= []).push({
       clave: d.ticket_type_id ?? d.ticket_type_nombre ?? SIN_TIPO,
       nombre: d.ticket_type_nombre ?? SIN_TIPO,

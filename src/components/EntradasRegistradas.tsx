@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAppStore } from '../store/useAppStore'
 import Toast from './Toast'
 import { esVendida, esReservada, esMpAbandonada, esWebLiberada, etiquetaEstado, etiquetaTipo } from '../lib/entradas'
+import { esStaff } from '../lib/staff'
 import ConteoPorTipo from './ConteoPorTipo'
 import { contarPorTanda, claveTanda } from '../lib/conteoPorTipo'
 import { formatearPlata, type Moneda } from '../lib/pagoExterior'
@@ -183,8 +184,9 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
       return
     }
 
+    // Las credenciales del staff (BLUR › Staff) no son ventas: se ven allá.
     const enriched: EnrichedRegistration[] = await Promise.all(
-      data.map(async (fila) => {
+      data.filter(fila => !esStaff(fila)).map(async (fila) => {
         const r = { ...fila, medio: medioDe(fila, eventoGratis) }
         if (!r.receipt_url) return r
         const path = extractStoragePath(r.receipt_url)

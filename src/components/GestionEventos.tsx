@@ -8,6 +8,7 @@ import EventEditor from './EventEditor'
 import ConteoPorTipo from './ConteoPorTipo'
 import NotasEvento from './NotasEvento'
 import { leerConteoPorTipo, type FilaConteoTipo } from '../lib/conteoPorTipo'
+import { staffPorEvento } from '../lib/staff'
 
 export default function GestionEventos() {
   const { events, activeEvent, selectOperatingEvent, updateEventFlyer, updateEventBackground } = useAppStore()
@@ -38,17 +39,19 @@ export default function GestionEventos() {
     if (events.length === 0) return
     const ids = events.map(e => e.id)
 
-    const [{ data }, tipos] = await Promise.all([
+    const [{ data }, tipos, staff] = await Promise.all([
       supabase
         .from('event_ticket_counts')
         .select('event_id, vendidas')
         .in('event_id', ids),
       leerConteoPorTipo(ids),
+      staffPorEvento(ids),
     ])
 
     const counts: Record<string, number> = {}
     ids.forEach(id => { counts[id] = 0 })
-    ;(data ?? []).forEach(row => { counts[row.event_id] = row.vendidas })
+    // Sin las credenciales del staff (BLUR › Staff): no son ventas.
+    ;(data ?? []).forEach(row => { counts[row.event_id] = row.vendidas - (staff[row.event_id] ?? 0) })
     setRegCounts(counts)
     setPorTipo(tipos)
   }, [events])

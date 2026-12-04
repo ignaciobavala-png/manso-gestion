@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAppStore } from '../store/useAppStore'
 import ConteoPorTipo from './ConteoPorTipo'
 import { useConteoPorTipo } from '../lib/conteoPorTipo'
+import { staffPorEvento } from '../lib/staff'
 
 export default function EventoActivo() {
   const { activeEvent, refreshData, updateEventPaymentAlias } = useAppStore()
@@ -55,12 +56,11 @@ export default function EventoActivo() {
 
     // vendidas, no filas: las rechazadas con "Rechazar QR" y los pagos de
     // Mercado Pago abandonados no cuentan (ver migración 020).
-    supabase
-      .from('event_ticket_counts')
-      .select('vendidas')
-      .eq('event_id', activeEvent.id)
-      .maybeSingle()
-      .then(({ data }) => setRegistrationCount(data?.vendidas ?? 0))
+    // Sin las credenciales del staff (BLUR › Staff): no son ventas.
+    Promise.all([
+      supabase.from('event_ticket_counts').select('vendidas').eq('event_id', activeEvent.id).maybeSingle(),
+      staffPorEvento([activeEvent.id]),
+    ]).then(([{ data }, staff]) => setRegistrationCount((data?.vendidas ?? 0) - (staff[activeEvent.id] ?? 0)))
   }, [activeEvent])
 
   if (!activeEvent) return null

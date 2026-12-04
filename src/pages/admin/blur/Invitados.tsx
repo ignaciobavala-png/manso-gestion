@@ -2,6 +2,7 @@ import { ChevronDown, Download, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { esReservada, esVendida, etiquetaEstado, etiquetaTipo } from '../../../lib/entradas'
+import { esStaff } from '../../../lib/staff'
 
 /**
  * Lista de invitados del festival: una fila por entrada (una persona, un QR)
@@ -266,7 +267,8 @@ export default function Invitados() {
           setCargando(false)
           return
         }
-        todas.push(...((data ?? []) as Fila[]))
+        // Las credenciales del staff tienen su propia pestaña (Staff).
+        todas.push(...((data ?? []) as Fila[]).filter((f) => !esStaff(f)))
         if ((data ?? []).length < PAGINA) break
       }
       setFilas(todas)

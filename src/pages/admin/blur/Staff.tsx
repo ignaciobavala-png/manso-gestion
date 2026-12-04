@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { etiquetaEstado } from '../../../lib/entradas'
+import { TIPOS_STAFF } from '../../../lib/staff'
 
 /**
  * Credenciales del staff de BLUR: un QR personal por persona que trabaja en el
@@ -28,8 +29,8 @@ type Grupo = 'organizacion' | 'artistas'
 
 /** `tipo` es el nombre del tipo de entrada: lo que se lee en la puerta. */
 const GRUPOS: { clave: Grupo; texto: string; tipo: string; credencial: string }[] = [
-  { clave: 'organizacion', texto: 'Organización', tipo: 'ORGANIZACIÓN', credencial: 'credencial de organización' },
-  { clave: 'artistas', texto: 'Artistas', tipo: 'ARTISTA', credencial: 'credencial de artista' },
+  { clave: 'organizacion', texto: 'Organización', tipo: TIPOS_STAFF[0], credencial: 'credencial de organización' },
+  { clave: 'artistas', texto: 'Artistas', tipo: TIPOS_STAFF[1], credencial: 'credencial de artista' },
 ]
 const grupoDe = (clave: Grupo) => GRUPOS.find((g) => g.clave === clave)!
 
