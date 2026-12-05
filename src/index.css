@@ -278,3 +278,11 @@ body {
   --radius-3xl: 0px;
   color: #fffcdc;
 }
+
+/* La entrada de un evento BLUR en /mi-entrada: el mismo tema, con el resto
+   de los tonos de acento también en el naranja de BLUR. */
+.panel-blur.entrada-blur {
+  --color-terra-300: #ff8a4c;
+  --color-terra-500: #f65200;
+  --color-terra-700: #c94300;
+}

@@ -8,6 +8,7 @@ import CarnetMiembro, { type Carnet } from '../../components/CarnetMiembro'
 import InstalarApp from '../../components/InstalarApp'
 import { guardarCredencial } from '../../lib/credencialCowork'
 import { TIPOS_VALE, textoVales, valesPorToken, type ValesDeEntrada } from '../../lib/vales'
+import { descargarBlob, marcaDeEvento, slugArchivo, tarjetaEntradaPng } from '../../lib/marcaEntrada'
 import { fechaEntrada, infoEventos, urlMaps, descargarCalendario, guardarTickets, type InfoEvento, LS_END, LS_TICKETS } from '../../lib/entradasStorage'
 
 interface TicketData {
@@ -196,6 +197,7 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
   const [aviso, setAviso] = useState('')
   // Anulada (Rechazar QR) o sin pago: el lector la rechaza, que no parezca válida.
   const noVale = ticket.estado === 'anulada' || ticket.estado === 'pendiente'
+  const blur = marcaDeEvento(ticket.event_name) === 'blur'
 
   useEffect(() => {
     if (!canvasRef.current) return
@@ -209,63 +211,11 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
   const handleDownload = async () => {
     setDownloading(true)
     try {
-      await new Promise<void>(resolve => setTimeout(resolve, 50)) // esperar render del canvas
-
-      const card = document.createElement('canvas')
-      card.width = 400
-      card.height = 520
-      const ctx = card.getContext('2d')!
-
-      ctx.fillStyle = '#0a0a0a'
-      ctx.fillRect(0, 0, 400, 520)
-      ctx.fillStyle = '#065f46'
-      ctx.fillRect(0, 0, 400, 5)
-
-      ctx.fillStyle = '#ffffff'
-      ctx.font = 'bold 28px system-ui, sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText('MANSO', 200, 52)
-
-      ctx.fillStyle = '#6b7280'
-      ctx.font = '10px system-ui, sans-serif'
-      ctx.fillText('ENTRADA DIGITAL', 200, 70)
-
-      ctx.fillStyle = '#34d399'
-      ctx.font = '13px system-ui, sans-serif'
-      ctx.fillText(ticket.event_name, 200, 98)
-
-      if (ticket.event_start) {
-        ctx.fillStyle = '#d1d5db'
-        ctx.font = '12px system-ui, sans-serif'
-        ctx.fillText(fechaEntrada(ticket.event_start), 200, 118)
-      }
-
-      if (canvasRef.current) {
-        ctx.drawImage(canvasRef.current, 80, 134)
-      }
-
-      ctx.fillStyle = '#f9fafb'
-      ctx.font = 'bold 18px system-ui, sans-serif'
-      ctx.fillText(ticket.name, 200, 400)
-
-      ctx.fillStyle = '#6b7280'
-      ctx.font = '11px system-ui, sans-serif'
-      ctx.fillText('Guardá esta imagen. No necesitás internet en la puerta.', 200, 426)
-
-      ctx.fillStyle = '#065f46'
-      ctx.fillRect(0, 448, 400, 5)
-
-      card.toBlob(blob => {
-        if (!blob) return
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `manso-entrada-${ticket.name.toLowerCase().replace(/\s+/g, '-')}.png`
-        a.click()
-        URL.revokeObjectURL(url)
-        setDownloading(false)
-      }, 'image/png')
+      const png = await tarjetaEntradaPng({ token: ticket.token, name: ticket.name, eventName: ticket.event_name, eventStart: ticket.event_start })
+      descargarBlob(png, `${blur ? 'blur' : 'manso'}-entrada-${slugArchivo(ticket.name)}.png`)
     } catch {
+      // Sin imagen no hay nada que bajar; el botón vuelve a quedar disponible.
+    } finally {
       setDownloading(false)
     }
   }
@@ -297,14 +247,19 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
   }
 
   return (
-    <div className={`backdrop-blur-md rounded-3xl overflow-hidden border ${isFinished ? 'bg-black/40 border-white/5' : 'bg-black/60 border-white/20'}`}>
-      <div className={`h-1 bg-gradient-to-r ${isFinished ? 'from-neutral-700 via-neutral-600 to-neutral-700' : 'from-terra-700 via-terra-500 to-terra-700'}`} />
+    // BLUR es otra marca: .panel-blur (index.css) re-define los tokens adentro
+    // de la tarjeta (verde, crema, naranja, esquinas rectas) sin reescribirla.
+    <div className={blur
+      ? `panel-blur entrada-blur overflow-hidden border-2 ${isFinished ? 'bg-[#003009]/70 border-white/10' : 'bg-[#003009] border-white/25'}`
+      : `backdrop-blur-md rounded-3xl overflow-hidden border ${isFinished ? 'bg-black/40 border-white/5' : 'bg-black/60 border-white/20'}`}>
+      <div className={`${blur ? 'h-1.5' : 'h-1 bg-gradient-to-r'} ${isFinished ? 'from-neutral-700 via-neutral-600 to-neutral-700' : blur ? 'bg-[#f65200]' : 'from-terra-700 via-terra-500 to-terra-700'}`} />
 
-      <div className="px-6 pt-5 pb-6 flex flex-col items-center">
+      <div className={`px-6 pt-5 pb-6 flex flex-col items-center ${blur ? 'font-mono' : ''}`}>
+        {blur && <img src="/marcas/blur-logo.svg" alt="BLUR" className={`h-6 w-auto mb-3 ${isFinished ? 'opacity-50' : ''}`} />}
         <p className={`text-[10px] tracking-[3px] uppercase mb-1 ${isFinished ? 'text-gray-400' : 'text-gray-400'}`}>
           {isFinished ? 'evento finalizado' : 'entrada digital'}
         </p>
-        <p className={`text-sm font-medium ${ticket.event_start ? 'mb-0.5' : 'mb-4'} ${isFinished ? 'text-gray-400' : 'text-terra-400'}`}>{ticket.event_name}</p>
+        <p className={`text-sm font-medium ${ticket.event_start ? 'mb-0.5' : 'mb-4'} ${isFinished ? 'text-gray-400' : 'text-terra-400'} ${blur ? 'uppercase font-bold tracking-wide' : ''}`}>{ticket.event_name}</p>
         {ticket.event_start && (
           <p className={`text-xs ${ticket.event_address ? 'mb-1' : 'mb-4'} ${isFinished ? 'text-gray-500' : 'text-white/70'}`}>{fechaEntrada(ticket.event_start)}</p>
         )}
@@ -393,7 +348,7 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
       </div>
       {aviso && <p className="px-6 pb-3 -mt-1 text-xs text-terra-300 text-center break-all">{aviso}</p>}
 
-      <div className="h-1 bg-gradient-to-r from-terra-700 via-terra-500 to-terra-700" />
+      <div className={blur ? 'h-1.5 bg-[#f65200]' : 'h-1 bg-gradient-to-r from-terra-700 via-terra-500 to-terra-700'} />
     </div>
   )
 }

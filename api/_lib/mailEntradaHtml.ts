@@ -27,18 +27,63 @@ export interface DatosMail {
   entradas: EntradaMail[]
   /** Link a /mi-entrada del deploy, con los tokens de este mail (#t=…). */
   urlMisEntradas: string
+  /** Con qué marca sale el mail. Los eventos BLUR van con la de BLUR. */
+  marca?: 'manso' | 'blur'
 }
 
-const C = {
-  negro: '#000000',
-  carbon: '#1D1D1B',
-  terra: '#BC2915',
-  crema: '#FFFCDC',
-  gris: '#9A9A92',
-  linea: '#2E2E2B',
+interface Paleta {
+  negro: string
+  carbon: string
+  terra: string
+  crema: string
+  gris: string
+  linea: string
+  /** Radio de las tarjetas y del botón: BLUR va con esquinas rectas. */
+  radio: string
+  radioChico: string
+  fuente: string
+  /** Lo que va arriba de todo. */
+  marca: string
+  espaciadoMarca: string
+  textoBoton: string
 }
 
-const FUENTE = "-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif"
+const SANS = "-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif"
+const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace"
+
+const PALETAS: Record<'manso' | 'blur', Paleta> = {
+  manso: {
+    negro: '#000000',
+    carbon: '#1D1D1B',
+    terra: '#BC2915',
+    crema: '#FFFCDC',
+    gris: '#9A9A92',
+    linea: '#2E2E2B',
+    radio: '16px',
+    radioChico: '12px',
+    fuente: SANS,
+    marca: 'MANSO',
+    espaciadoMarca: '6px',
+    textoBoton: '#FFFFFF',
+  },
+  // Los colores de BLUR (los de .panel-blur en src/index.css).
+  blur: {
+    negro: '#003009',
+    carbon: '#0A3D16',
+    terra: '#F65200',
+    crema: '#FFFCDC',
+    gris: '#B9C4A6',
+    linea: '#23662F',
+    radio: '0',
+    radioChico: '0',
+    fuente: MONO,
+    marca: 'BLUR',
+    espaciadoMarca: '10px',
+    textoBoton: '#1A1A1A',
+  },
+}
+
+const paleta = (d: DatosMail): Paleta => PALETAS[d.marca ?? 'manso']
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
@@ -85,7 +130,9 @@ export function textoValesMail(v: EntradaMail['vales']): string {
     .join(' · ')
 }
 
-function bloqueVales(e: EntradaMail): string {
+function bloqueVales(e: EntradaMail, d: DatosMail): string {
+  const C = paleta(d)
+  const FUENTE = C.fuente
   const texto = textoValesMail(e.vales)
   if (!texto) return ''
   return `
@@ -101,15 +148,17 @@ function bloqueVales(e: EntradaMail): string {
 }
 
 function tarjeta(e: EntradaMail, d: DatosMail): string {
+  const C = paleta(d)
+  const FUENTE = C.fuente
   return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.carbon}" style="background-color:${C.carbon};border-radius:16px;margin:0 0 20px 0;">
-  <tr><td height="4" bgcolor="${C.terra}" style="background-color:${C.terra};height:4px;line-height:4px;font-size:0;border-radius:16px 16px 0 0;">&nbsp;</td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.carbon}" style="background-color:${C.carbon};border-radius:${C.radio};margin:0 0 20px 0;">
+  <tr><td height="4" bgcolor="${C.terra}" style="background-color:${C.terra};height:4px;line-height:4px;font-size:0;border-radius:${C.radio} ${C.radio} 0 0;">&nbsp;</td></tr>
   <tr><td align="center" style="padding:24px 24px 8px 24px;">
     <p style="margin:0;font-family:${FUENTE};font-size:10px;letter-spacing:3px;text-transform:uppercase;color:${C.gris};">Entrada digital</p>
     <p style="margin:6px 0 0 0;font-family:${FUENTE};font-size:14px;color:${C.terra};font-weight:600;">${esc(d.eventoNombre)}</p>
   </td></tr>
   <tr><td align="center" style="padding:12px 24px;">
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border-radius:12px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border-radius:${C.radioChico};">
       <tr><td style="padding:8px;">
         <img src="${e.qrSrc}" width="220" height="220" alt="Código QR de la entrada de ${esc(e.name)}" style="display:block;width:220px;height:220px;border:0;">
       </td></tr>
@@ -118,11 +167,13 @@ function tarjeta(e: EntradaMail, d: DatosMail): string {
   <tr><td align="center" style="padding:8px 24px 26px 24px;">
     <p style="margin:0;font-family:${FUENTE};font-size:19px;font-weight:700;color:${C.crema};">${esc(e.name)}</p>
     <p style="margin:6px 0 0 0;font-family:${FUENTE};font-size:12px;color:${C.gris};">Mostrá este QR en la puerta.</p>
-  </td></tr>${bloqueVales(e)}
+  </td></tr>${bloqueVales(e, d)}
 </table>`
 }
 
 export function htmlMailEntradas(d: DatosMail): string {
+  const C = paleta(d)
+  const FUENTE = C.fuente
   const varias = d.entradas.length > 1
   const fecha = d.eventoInicio ? fechaLarga(d.eventoInicio) : null
   const recordatorio = d.tipo === 'recordatorio'
@@ -147,7 +198,7 @@ export function htmlMailEntradas(d: DatosMail): string {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:420px;">
 
     <tr><td align="center" style="padding:0 0 28px 0;">
-      <p style="margin:0;font-family:${FUENTE};font-size:26px;font-weight:800;letter-spacing:6px;color:${C.crema};">MANSO</p>
+      <p style="margin:0;font-family:${FUENTE};font-size:26px;font-weight:800;letter-spacing:${C.espaciadoMarca};color:${C.crema};">${C.marca}</p>
     </td></tr>
 
     <tr><td style="padding:0 4px 24px 4px;">
@@ -163,9 +214,9 @@ export function htmlMailEntradas(d: DatosMail): string {
     </td></tr>` : ''}
 
     <tr><td align="center" style="padding:8px 0 28px 0;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.terra}" style="background-color:${C.terra};border-radius:12px;">
-        <tr><td align="center" style="background-color:${C.terra};border-radius:12px;">
-          <a href="${esc(d.urlMisEntradas)}" style="display:inline-block;padding:14px 26px;font-family:${FUENTE};font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;background-color:${C.terra};border-radius:12px;">Ver en la app</a>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.terra}" style="background-color:${C.terra};border-radius:${C.radioChico};">
+        <tr><td align="center" style="background-color:${C.terra};border-radius:${C.radioChico};">
+          <a href="${esc(d.urlMisEntradas)}" style="display:inline-block;padding:14px 26px;font-family:${FUENTE};font-size:14px;font-weight:700;color:${C.textoBoton};text-decoration:none;background-color:${C.terra};border-radius:${C.radioChico};">Ver en la app</a>
         </td></tr>
       </table>
     </td></tr>

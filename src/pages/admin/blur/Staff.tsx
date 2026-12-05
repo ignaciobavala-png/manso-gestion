@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { etiquetaEstado } from '../../../lib/entradas'
 import { TIPOS_STAFF } from '../../../lib/staff'
+import { descargarBlob, slugArchivo, tarjetaEntradaPng } from '../../../lib/marcaEntrada'
 
 /**
  * Credenciales del staff de BLUR: un QR personal por persona que trabaja en el
@@ -105,7 +106,7 @@ async function tipoDelGrupo(eventId: string, nombre: string): Promise<string> {
   return nuevo.id
 }
 
-function ModalQr({ c, grupo, onClose }: { c: Credencial; grupo: string; onClose: () => void }) {
+function ModalQr({ c, grupo, eventoNombre, onClose }: { c: Credencial; grupo: string; eventoNombre: string; onClose: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -119,12 +120,18 @@ function ModalQr({ c, grupo, onClose }: { c: Credencial; grupo: string; onClose:
     return () => document.removeEventListener('keydown', esc)
   }, [onClose])
 
-  const descargar = () => {
-    if (!canvasRef.current) return
-    const a = document.createElement('a')
-    a.href = canvasRef.current.toDataURL('image/png')
-    a.download = `${grupo.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}-blur-${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
-    a.click()
+  const [bajando, setBajando] = useState(false)
+  // La misma tarjeta de entrada que baja el público, con la marca de BLUR.
+  const descargar = async () => {
+    setBajando(true)
+    try {
+      const png = await tarjetaEntradaPng({ token: c.token, name: c.name, eventName: eventoNombre, etiqueta: grupo })
+      descargarBlob(png, `${slugArchivo(grupo)}-blur-${slugArchivo(c.name)}.png`)
+    } catch {
+      // Sin imagen no hay nada que bajar.
+    } finally {
+      setBajando(false)
+    }
   }
 
   return (
@@ -138,9 +145,9 @@ function ModalQr({ c, grupo, onClose }: { c: Credencial; grupo: string; onClose:
         <p className="font-mono text-[11px] font-bold uppercase tracking-[0.25em] text-white/60">{grupo} · BLUR</p>
         <p className="text-white font-semibold text-lg mb-3 break-words">{c.name}</p>
         <canvas ref={canvasRef} className="mx-auto rounded-lg bg-white" />
-        <button onClick={descargar} className="mt-4 inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white text-black text-sm font-medium">
+        <button onClick={descargar} disabled={bajando} className="mt-4 inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white text-black text-sm font-medium">
           <Download size={15} aria-hidden />
-          Descargar QR
+          {bajando ? 'Generando…' : 'Descargar QR'}
         </button>
       </div>
     </div>
@@ -387,7 +394,7 @@ export default function Staff() {
         })
       )}
 
-      {viendo && <ModalQr c={viendo} grupo={grupoDe(grupoDeCredencial(viendo)).texto} onClose={() => setViendo(null)} />}
+      {viendo && <ModalQr c={viendo} grupo={grupoDe(grupoDeCredencial(viendo)).texto} eventoNombre={evento?.name ?? 'BLUR'} onClose={() => setViendo(null)} />}
     </div>
   )
 }

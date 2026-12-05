@@ -1,6 +1,6 @@
 import { X, Image as ImageIcon, User } from 'lucide-react'
 import { useState, useCallback, useEffect } from 'react'
-import QRCode from 'qrcode'
+import { descargarBlob, marcaDeEvento, slugArchivo, tarjetaEntradaPng } from '../lib/marcaEntrada'
 import { supabase } from '../lib/supabase'
 import { useAppStore } from '../store/useAppStore'
 import Toast from './Toast'
@@ -379,58 +379,14 @@ export default function EntradasRegistradas({ event, defaultExpanded = false }: 
   const handleDownloadQr = useCallback(async (token: string, name: string) => {
     setDownloadingId(token)
     try {
-      const canvas = document.createElement('canvas')
-      canvas.width = 400
-      canvas.height = 520
-      const ctx = canvas.getContext('2d')!
-
-      ctx.fillStyle = '#0a0a0a'
-      ctx.fillRect(0, 0, 400, 520)
-      ctx.fillStyle = '#065f46'
-      ctx.fillRect(0, 0, 400, 5)
-
-      ctx.fillStyle = '#ffffff'
-      ctx.font = 'bold 28px system-ui, sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText('MANSO', 200, 52)
-
-      ctx.fillStyle = '#6b7280'
-      ctx.font = '10px system-ui, sans-serif'
-      ctx.fillText('ENTRADA DIGITAL', 200, 70)
-
-      const qrCanvas = document.createElement('canvas')
-      await QRCode.toCanvas(qrCanvas, `manso-ticket|${token}`, {
-        width: 200,
-        margin: 2,
-        color: { dark: '#000000', light: '#ffffff' }
-      })
-      ctx.drawImage(qrCanvas, 100, 96)
-
-      ctx.fillStyle = '#f9fafb'
-      ctx.font = 'bold 18px system-ui, sans-serif'
-      ctx.fillText(name, 200, 400)
-
-      ctx.fillStyle = '#6b7280'
-      ctx.font = '11px system-ui, sans-serif'
-      ctx.fillText('Guardá esta imagen. No necesitás internet en la puerta.', 200, 426)
-
-      ctx.fillStyle = '#065f46'
-      ctx.fillRect(0, 448, 400, 5)
-
-      canvas.toBlob(blob => {
-        if (!blob) return
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `manso-entrada-${name.toLowerCase().replace(/\s+/g, '-')}.png`
-        a.click()
-        URL.revokeObjectURL(url)
-        setDownloadingId(null)
-      }, 'image/png')
+      const png = await tarjetaEntradaPng({ token, name, eventName: evento?.name })
+      descargarBlob(png, `${marcaDeEvento(evento?.name)}-entrada-${slugArchivo(name)}.png`)
     } catch {
+      // Sin imagen no hay nada que bajar.
+    } finally {
       setDownloadingId(null)
     }
-  }, [])
+  }, [evento?.name])
 
   const q = search.toLowerCase().trim()
   // Mismo criterio que los contadores: si no, el chip dice 3 y la lista muestra otra cosa.

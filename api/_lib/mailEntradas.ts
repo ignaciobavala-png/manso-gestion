@@ -177,6 +177,8 @@ export async function mandar(
     direccion: direccionDelEvento(evento?.direccion, venue?.direccion),
     tipo,
     urlMisEntradas: urlMisEntradas(baseUrl, filas.map(f => f.token)),
+    // Mismo criterio que src/lib/marcaEntrada.ts (y que la lista de Invitados).
+    marca: /^blur/i.test((evento?.name ?? '').trim()) ? 'blur' as const : 'manso' as const,
     entradas: filas.map((f, i) => ({ name: f.name, qrSrc: `cid:qr-${i}`, vales: valesPorId.get(f.id) })),
   }
 
