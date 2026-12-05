@@ -2,7 +2,7 @@ import { ArrowLeft, CalendarPlus, MapPin, Share2, Ticket } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { supabase } from '../../lib/supabase'
+import { supabase, supabasePublico } from '../../lib/supabase'
 import PublicLayout from '../../components/PublicLayout'
 import CarnetMiembro, { type Carnet } from '../../components/CarnetMiembro'
 import InstalarApp from '../../components/InstalarApp'
@@ -34,6 +34,9 @@ interface FilaPorToken {
   estado: EstadoEntrada
 }
 
+/** Cuánto se espera al link del mail antes de pintar igual. */
+const ESPERA_LINK_MS = 8000
+
 /** Tope de get_tickets_por_token: más que esto lo ignora la función. */
 const MAX_TOKENS = 50
 
@@ -45,7 +48,7 @@ const MAX_TOKENS = 50
  */
 async function entradasPorToken(tokens: string[]): Promise<FilaPorToken[] | null> {
   if (tokens.length === 0) return []
-  const { data, error } = await supabase.rpc('get_tickets_por_token', { p_tokens: tokens.slice(0, MAX_TOKENS) })
+  const { data, error } = await supabasePublico.rpc('get_tickets_por_token', { p_tokens: tokens.slice(0, MAX_TOKENS) })
   if (error) return null
   return (data as FilaPorToken[] | null) ?? []
 }
@@ -69,10 +72,14 @@ function tokensDelLink(): string[] {
 async function cargarDelLink(tokens: string[]): Promise<string | null> {
   const filas = (await entradasPorToken(tokens))?.filter(f => f.estado === 'valida' || f.estado === 'usada') ?? []
   if (filas.length === 0) return null
-  const eventos = await infoEventos([...new Set(filas.map(f => f.event_id))])
-  if (filas.every(f => marcaDeEvento(eventos.get(f.event_id)?.name) === 'blur')) {
+  const ids = [...new Set(filas.map(f => f.event_id))]
+  // Los nombres, sin sesión: alcanzan para decidir si hay que ir a BLUR.
+  const { data: nombres } = await supabasePublico.from('events').select('id, name').in('id', ids)
+  const nombreDe = new Map((nombres ?? []).map(e => [e.id as string, e.name as string]))
+  if (filas.every(f => marcaDeEvento(nombreDe.get(f.event_id)) === 'blur')) {
     return `${URL_APP_BLUR}/cuenta#t=${filas.map(f => encodeURIComponent(f.token)).join(',')}`
   }
+  const eventos = await infoEventos(ids)
   const porEvento = new Map<string, FilaPorToken[]>()
   for (const f of filas) porEvento.set(f.event_id, [...(porEvento.get(f.event_id) ?? []), f])
   for (const [eventId, delEvento] of porEvento) {
@@ -399,7 +406,12 @@ export default function MiEntrada() {
       // segunda corrida del efecto no duplica nada.
       const delLink = tokensDelLink()
       if (delLink.length > 0) {
-        const aBlur = await cargarDelLink(delLink)
+        // Con tope: si la red o Supabase no contestan, se sigue con lo que
+        // haya en el dispositivo en vez de dejar la pantalla en negro.
+        const aBlur = await Promise.race([
+          cargarDelLink(delLink).catch(() => null),
+          new Promise<null>(resolve => setTimeout(() => resolve(null), ESPERA_LINK_MS)),
+        ])
         if (aBlur) {
           // replace: el botón "atrás" no vuelve a esta redirección.
           window.location.replace(aBlur)

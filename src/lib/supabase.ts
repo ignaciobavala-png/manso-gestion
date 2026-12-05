@@ -5,6 +5,17 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '')
 
+/**
+ * Cliente sin sesión, para las lecturas públicas por token (/mi-entrada#t=…).
+ * El de arriba, antes de cada consulta, revisa y renueva la sesión guardada:
+ * en un teléfono con la sesión del staff abierta en otra pestaña esa espera
+ * podía no terminar nunca, y el link del mail quedaba en negro. Las lecturas
+ * por token no necesitan sesión (son de anon).
+ */
+export const supabasePublico = createClient(supabaseUrl || '', supabaseAnonKey || '', {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'sb-publico' },
+})
+
 // Database types based on our schema
 export interface Database {
   public: {
