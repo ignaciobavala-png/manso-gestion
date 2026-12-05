@@ -8,7 +8,7 @@ import CarnetMiembro, { type Carnet } from '../../components/CarnetMiembro'
 import InstalarApp from '../../components/InstalarApp'
 import { guardarCredencial } from '../../lib/credencialCowork'
 import { TIPOS_VALE, textoVales, valesPorToken, type ValesDeEntrada } from '../../lib/vales'
-import { descargarBlob, marcaDeEvento, slugArchivo, tarjetaEntradaPng } from '../../lib/marcaEntrada'
+import { descargarBlob, marcaDeEvento, slugArchivo, tarjetaEntradaPng, URL_APP_BLUR } from '../../lib/marcaEntrada'
 import { fechaEntrada, infoEventos, urlMaps, descargarCalendario, guardarTickets, type InfoEvento, LS_END, LS_TICKETS } from '../../lib/entradasStorage'
 
 interface TicketData {
@@ -60,11 +60,19 @@ function tokensDelLink(): string[] {
 }
 
 /** Guarda en el dispositivo las entradas del link del mail. Sólo las que
- *  valen o ya se usaron: una sin pagar o anulada no tiene nada que mostrar. */
-async function cargarDelLink(tokens: string[]): Promise<void> {
+ *  valen o ya se usaron: una sin pagar o anulada no tiene nada que mostrar.
+ *
+ *  Si TODAS son de eventos BLUR devuelve el link de la app de BLUR, adonde
+ *  hay que ir: los mails de BLUR mandados antes del 05/12/2026 traen el botón
+ *  "Ver en la app" apuntando acá (/mi-entrada de Gestión) y no a
+ *  blur.mansoclub.com.ar. Con una mezcla de eventos se queda acá. */
+async function cargarDelLink(tokens: string[]): Promise<string | null> {
   const filas = (await entradasPorToken(tokens))?.filter(f => f.estado === 'valida' || f.estado === 'usada') ?? []
-  if (filas.length === 0) return
+  if (filas.length === 0) return null
   const eventos = await infoEventos([...new Set(filas.map(f => f.event_id))])
+  if (filas.every(f => marcaDeEvento(eventos.get(f.event_id)?.name) === 'blur')) {
+    return `${URL_APP_BLUR}/cuenta#t=${filas.map(f => encodeURIComponent(f.token)).join(',')}`
+  }
   const porEvento = new Map<string, FilaPorToken[]>()
   for (const f of filas) porEvento.set(f.event_id, [...(porEvento.get(f.event_id) ?? []), f])
   for (const [eventId, delEvento] of porEvento) {
@@ -78,6 +86,7 @@ async function cargarDelLink(tokens: string[]): Promise<void> {
       tickets: delEvento.map(f => ({ name: f.name, token: f.token })),
     })
   }
+  return null
 }
 
 /** Las entradas de un mismo evento. Se agrupan para poder ofrecer "Comprar
@@ -226,7 +235,9 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
    * con su QR y sus vales; no ve las demás de la compra.
    */
   const handleCompartir = async () => {
-    const url = `${window.location.origin}/mi-entrada#t=${encodeURIComponent(ticket.token)}`
+    const url = blur
+      ? `${URL_APP_BLUR}/cuenta#t=${encodeURIComponent(ticket.token)}`
+      : `${window.location.origin}/mi-entrada#t=${encodeURIComponent(ticket.token)}`
     const conVales = vales ? textoVales({ comida: vales.comida.total, bebida: vales.bebida.total, trago: vales.trago.total }) : ''
     const texto = `Tu entrada para ${ticket.event_name} (${ticket.name})${conVales ? ` — incluye ${conVales}` : ''}. Abrí el link y mostrá el QR en la puerta:`
     if (navigator.share) {
@@ -388,7 +399,12 @@ export default function MiEntrada() {
       // segunda corrida del efecto no duplica nada.
       const delLink = tokensDelLink()
       if (delLink.length > 0) {
-        await cargarDelLink(delLink)
+        const aBlur = await cargarDelLink(delLink)
+        if (aBlur) {
+          // replace: el botón "atrás" no vuelve a esta redirección.
+          window.location.replace(aBlur)
+          return
+        }
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
         if (cancelado) return
       }

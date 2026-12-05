@@ -130,6 +130,14 @@ export function urlMisEntradas(baseUrl: string, tokens: string[]): string {
   return `${baseUrl}/mi-entrada#t=${tokens.map(encodeURIComponent).join(',')}`
 }
 
+/** Dominio de la app de BLUR (vercel.json lo redirige a /blur/ de este mismo deploy). */
+const BLUR_BASE_URL = (process.env.BLUR_PUBLIC_URL ?? 'https://blur.mansoclub.com.ar').replace(/\/$/, '')
+
+/** Las entradas de un evento BLUR se abren en la app de BLUR ("Mi cuenta"), no en /mi-entrada de Gestión. */
+export function urlCuentaBlur(tokens: string[]): string {
+  return `${BLUR_BASE_URL}/cuenta#t=${tokens.map(encodeURIComponent).join(',')}`
+}
+
 /** 'reenvio' es el mismo mail que 'entrada', pedido desde "Buscar por email";
  *  va aparte sólo en el tag de Resend. */
 export type TipoMail = 'entrada' | 'recordatorio' | 'reenvio'
@@ -171,14 +179,17 @@ export async function mandar(
 
   const qrs = await Promise.all(filas.map(f => qrPngBase64(`manso-ticket|${f.token}`)))
 
+  // Mismo criterio que src/lib/marcaEntrada.ts (y que la lista de Invitados).
+  const esBlur = /^blur/i.test((evento?.name ?? '').trim())
+
   const datos = {
     eventoNombre: evento?.name ?? 'Manso',
     eventoInicio: evento?.start_date ?? null,
     direccion: direccionDelEvento(evento?.direccion, venue?.direccion),
     tipo,
-    urlMisEntradas: urlMisEntradas(baseUrl, filas.map(f => f.token)),
-    // Mismo criterio que src/lib/marcaEntrada.ts (y que la lista de Invitados).
-    marca: /^blur/i.test((evento?.name ?? '').trim()) ? 'blur' as const : 'manso' as const,
+    // BLUR: el botón "Ver en la app" abre la app de BLUR.
+    urlMisEntradas: esBlur ? urlCuentaBlur(filas.map(f => f.token)) : urlMisEntradas(baseUrl, filas.map(f => f.token)),
+    marca: esBlur ? 'blur' as const : 'manso' as const,
     entradas: filas.map((f, i) => ({ name: f.name, qrSrc: `cid:qr-${i}`, vales: valesPorId.get(f.id) })),
   }
 

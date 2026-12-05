@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { etiquetaEstado } from '../../../lib/entradas'
 import { TIPOS_STAFF } from '../../../lib/staff'
-import { descargarBlob, slugArchivo, tarjetaEntradaPng } from '../../../lib/marcaEntrada'
+import { descargarBlob, slugArchivo, tarjetaEntradaPng, URL_APP_BLUR } from '../../../lib/marcaEntrada'
 
 /**
  * Credenciales del staff de BLUR: un QR personal por persona que trabaja en el
@@ -61,7 +61,8 @@ interface Evento {
   name: string
 }
 
-const linkDe = (token: string) => `${window.location.origin}/mi-entrada#t=${encodeURIComponent(token)}`
+// La credencial se abre en la app de BLUR ("Mi cuenta"), como el botón del mail.
+const linkDe = (token: string) => `${URL_APP_BLUR}/cuenta#t=${encodeURIComponent(token)}`
 
 function colorEstado(texto: string): string {
   if (texto === 'Ingresó') return 'bg-sky-500/20 text-sky-200 border-sky-400/40'

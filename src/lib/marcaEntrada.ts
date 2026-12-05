@@ -15,6 +15,9 @@ export type Marca = 'manso' | 'blur'
 export const marcaDeEvento = (nombreEvento: string | null | undefined): Marca =>
   /^blur/i.test((nombreEvento ?? '').trim()) ? 'blur' : 'manso'
 
+/** La app de BLUR ("Mi cuenta" en /cuenta#t=…). Mismo valor que api/_lib/mailEntradas.ts. */
+export const URL_APP_BLUR = 'https://blur.mansoclub.com.ar'
+
 /** Colores de BLUR (los mismos de .panel-blur en index.css). */
 export const BLUR = {
   verde: '#003009',
