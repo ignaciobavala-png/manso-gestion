@@ -35,29 +35,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [usernames, setUsernames] = useState<{ control: string; empleados: string; owner: string }>(DEFAULT_USERNAMES)
 
-  const refreshUsernames = async () => {
+  type Usernames = { control: string; empleados: string; owner: string }
+
+  const refreshUsernames = async (): Promise<Usernames> => {
     const { data } = await supabase
       .from('venue_config')
       .select('control_username, empleado_username, owner_username')
       .eq('id', 1)
       .single()
 
-    if (data) {
-      setUsernames({
-        control: data.control_username || DEFAULT_USERNAMES.control,
-        empleados: data.empleado_username || DEFAULT_USERNAMES.empleados,
-        owner: data.owner_username || DEFAULT_USERNAMES.owner,
-      })
+    if (!data) throw new Error('venue_config sin usernames')
+    const u = {
+      control: data.control_username || DEFAULT_USERNAMES.control,
+      empleados: data.empleado_username || DEFAULT_USERNAMES.empleados,
+      owner: data.owner_username || DEFAULT_USERNAMES.owner,
     }
+    setUsernames(u)
+    return u
   }
 
-  // Los usuarios configurados sólo hacen falta para iniciar sesión, así que
-  // se cargan aparte y signIn los espera. Antes el spinner de todo el panel
-  // esperaba también a esta consulta.
-  const usernamesCargados = useRef<Promise<void> | null>(null)
+  // Los usuarios configurados sólo hacen falta para iniciar sesión (y en
+  // Configuración, con sesión). Antes se consultaban al montar, o sea en cada
+  // visita de cada comprador a la página pública: en una venta grande eso
+  // era una consulta extra a la base por persona. Ahora se piden recién al
+  // loguearse o cuando hay sesión.
+  const usernamesCargados = useRef<Promise<Usernames> | null>(null)
+  const cargarUsernames = () => {
+    if (!usernamesCargados.current) {
+      usernamesCargados.current = refreshUsernames().catch(() => {
+        usernamesCargados.current = null
+        return DEFAULT_USERNAMES
+      })
+    }
+    return usernamesCargados.current
+  }
+
+  // Para Configuración, después de renombrar: descarta lo cacheado y relee.
+  const recargarUsernames = async () => {
+    usernamesCargados.current = null
+    await cargarUsernames()
+  }
 
   useEffect(() => {
-    usernamesCargados.current = refreshUsernames().catch(() => {})
+    if (session) cargarUsernames()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session])
+
+  useEffect(() => {
 
     let resuelto = false
     const terminar = (s: Session | null) => {
@@ -111,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signIn = async (username: string, password: string): Promise<Role> => {
-    await usernamesCargados.current
+    const usernames = await cargarUsernames()
     const u = username.toLowerCase().trim()
     let email: string | null = null
 
@@ -134,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const role = getRoleFromEmail(session?.user?.email)
 
   return (
-    <AuthContext.Provider value={{ session, role, isLoading, signIn, signOut, usernames, refreshUsernames }}>
+    <AuthContext.Provider value={{ session, role, isLoading, signIn, signOut, usernames, refreshUsernames: recargarUsernames }}>
       {children}
     </AuthContext.Provider>
   )

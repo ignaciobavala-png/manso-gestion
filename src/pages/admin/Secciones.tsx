@@ -92,7 +92,7 @@ export default function Secciones() {
 
   // El estado sale del store compartido, que escucha venue_config en vivo:
   // así el tab de la nav aparece o desaparece en el momento, sin recargar.
-  useEffect(() => { sincronizarVenueConfig() }, [])
+  useEffect(() => { sincronizarVenueConfig({ enVivo: true }) }, [])
   const cargado = useVenueConfig(s => s.cargado)
   const estado: Record<Seccion, Visibilidad> = {
     barra: useVenueConfig(s => s.barra),

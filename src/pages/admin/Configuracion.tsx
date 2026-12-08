@@ -26,7 +26,7 @@ export default function Configuracion() {
   const [formError, setFormError] = useState('')
 
   // fondo de la app (venue_config.background_url)
-  useEffect(() => { sincronizarVenueConfig() }, [])
+  useEffect(() => { sincronizarVenueConfig({ enVivo: true }) }, [])
   const fondoUrl = useVenueConfig(s => s.fondoUrl)
 
   // dirección del lugar (venue_config.direccion): la que muestran la entrada,

@@ -35,7 +35,10 @@ export function visibleParaMi(v: Visibilidad, haySesion: boolean): boolean {
 }
 
 export function useSecciones(): { secciones: Secciones; loading: boolean } {
-  useEffect(() => { sincronizarVenueConfig() }, [])
+  // En vivo sólo con sesión de staff: el panel necesita ver el toggle al
+  // instante; un comprador no, y no vale un websocket por visitante.
+  const haySesion = !!useAuth().session
+  useEffect(() => { sincronizarVenueConfig({ enVivo: haySesion }) }, [haySesion])
 
   const cargado = useVenueConfig(s => s.cargado)
   const barra = useVenueConfig(s => s.barra)

@@ -40,16 +40,36 @@ function origenPublico(req: Request): string {
   return host ? `https://${host}` : new URL(req.url).origin
 }
 
+// Caché en memoria por instancia. La caché del CDN no alcanza: los links de
+// Instagram traen ?fbclid=… distinto en cada click, y cada URL distinta era
+// una consulta nueva a la base. En una venta grande eso solo la tiraba.
+const CACHE_MS = 60_000
+const cache = new Map<string, { ev: FilaEvento | null; hasta: number }>()
+
+// Si la base tarda, la página igual tiene que salir: esta ruta está en el
+// camino de la compra. Pasado el plazo se sirve el index.html sin etiquetas.
+const PLAZO_DB_MS = 1500
+
 async function buscarEvento(slug: string | null, id: string | null): Promise<FilaEvento | null> {
+  const clave = slug && SLUG_RE.test(slug) ? `s:${slug}` : id && UUID_RE.test(id) ? `i:${id}` : null
+  if (!clave) return null
+
+  const guardado = cache.get(clave)
+  if (guardado && guardado.hasta > Date.now()) return guardado.ev
+
   const q = adminClient()
     .from('events')
     .select('name, start_date, direccion, flyer_url, is_private')
-  const { data, error } = slug && SLUG_RE.test(slug)
-    ? await q.eq('slug', slug).maybeSingle<FilaEvento>()
-    : id && UUID_RE.test(id)
-      ? await q.eq('id', id).maybeSingle<FilaEvento>()
-      : { data: null, error: null }
-  if (error) throw error
+    .abortSignal(AbortSignal.timeout(PLAZO_DB_MS))
+  const { data, error } = clave.startsWith('s:')
+    ? await q.eq('slug', slug!).maybeSingle<FilaEvento>()
+    : await q.eq('id', id!).maybeSingle<FilaEvento>()
+  if (error) {
+    // Si había un valor vencido, mejor eso que nada mientras la base no responde.
+    if (guardado) return guardado.ev
+    throw error
+  }
+  cache.set(clave, { ev: data, hasta: Date.now() + CACHE_MS })
   return data
 }
 

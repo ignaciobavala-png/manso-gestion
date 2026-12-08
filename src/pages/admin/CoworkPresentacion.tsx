@@ -21,7 +21,7 @@ import {
  */
 
 export default function CoworkPresentacion() {
-  useEffect(() => { sincronizarVenueConfig() }, [])
+  useEffect(() => { sincronizarVenueConfig({ enVivo: true }) }, [])
   const guardado = useVenueConfig(s => s.coworkLanding)
   const cargado = useVenueConfig(s => s.cargado)
 

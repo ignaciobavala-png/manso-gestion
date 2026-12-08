@@ -64,10 +64,16 @@ export const useVenueConfig = create<VenueConfigState>(set => ({
     // la consulta entera falla: se reintenta sin ella para que las demás
     // secciones no se apaguen por una columna que falta. Sacar cuando la 051
     // esté en producción.
-    let { data } = await supabase.from('venue_config').select(`${COLS}, publico_visibilidad`).eq('id', 1).single()
-    if (!data) {
-      ;({ data } = await supabase.from('venue_config').select(COLS).eq('id', 1).single())
+    // Se reintenta SOLO si el error es "columna inexistente" (42703): antes se
+    // reintentaba ante cualquier falla, y con la base caída eso duplicaba la
+    // carga de cada visitante justo cuando menos aguantaba.
+    let { data, error } = await supabase.from('venue_config').select(`${COLS}, publico_visibilidad`).eq('id', 1).single()
+    if (error?.code === '42703') {
+      ;({ data, error } = await supabase.from('venue_config').select(COLS).eq('id', 1).single())
     }
+    // Falla de red/base: no pisar lo que ya había con valores por defecto
+    // (eso apagaba todas las secciones). Se queda con lo último conocido.
+    if (error && useVenueConfig.getState().cargado) return
 
     const fondoUrl = data?.background_url ?? null
     guardarFondoCache(fondoUrl)
@@ -90,12 +96,17 @@ export const useVenueConfig = create<VenueConfigState>(set => ({
 let enVuelo: Promise<void> | null = null
 let suscripto = false
 
-export function sincronizarVenueConfig() {
-  if (!enVuelo) {
+export function sincronizarVenueConfig({ enVivo = false }: { enVivo?: boolean } = {}) {
+  // Una sola carga por pestaña: los cambios posteriores llegan por realtime
+  // (panel). Antes cada montaje de un componente volvía a consultar.
+  if (!enVuelo && !useVenueConfig.getState().cargado) {
     enVuelo = useVenueConfig.getState().cargar().finally(() => { enVuelo = null })
   }
 
-  if (!suscripto) {
+  // El canal en vivo es para el panel (prender una sección y verla al toque).
+  // Un comprador en la página pública no lo necesita, y abrirle un websocket
+  // a cada uno multiplicaba las conexiones en una venta grande.
+  if (!suscripto && enVivo) {
     suscripto = true
     supabase
       .channel('venue_config_cambios')
