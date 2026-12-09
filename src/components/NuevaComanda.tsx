@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Minus, Plus, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
@@ -99,8 +100,10 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
     setError('')
   }
 
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-[#00260a]" role="dialog" aria-modal="true" aria-label="Nueva comanda">
+  // Va al body con un portal: adentro del panel BLUR (que arma su propia capa
+  // con z-10) el z-[60] no le ganaba a la barra de abajo, que tapaba "Mandar a cocina".
+  return createPortal(
+    <div className="panel-blur fixed inset-0 z-[60] flex flex-col bg-[#00260a]" role="dialog" aria-modal="true" aria-label="Nueva comanda">
       <header className="flex items-center justify-between gap-3 border-b-2 border-white/15 px-4 py-3">
         <p className="text-2xl font-black tracking-tight text-white">Nueva comanda</p>
         <button onClick={onCerrar} aria-label="Cerrar" className="flex h-11 w-11 items-center justify-center border-2 border-white/30 text-white">
@@ -217,6 +220,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
           </div>
         </>
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }
