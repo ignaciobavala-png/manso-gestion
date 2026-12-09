@@ -118,6 +118,39 @@ export function useComandas() {
   return { comandas, cargando, error, enVivo, mover }
 }
 
+/**
+ * Tablero de pantalla fija: en la cocina y en la barra nadie scrollea (manos
+ * ocupadas). Mide el lugar que queda desde donde empieza el tablero hasta la
+ * barra de navegación de abajo; cada pantalla decide cuántas comandas entran
+ * y las que no, las cuenta en vez de apilarlas hacia abajo.
+ */
+export function useTablero() {
+  // Callback ref (setEl): el efecto vuelve a medir si el elemento cambia.
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  const [caja, setCaja] = useState({ ancho: 0, alto: 0 })
+  useEffect(() => {
+    if (!el) return
+    const medir = () => {
+      const r = el.getBoundingClientRect()
+      const barra = document.querySelector('[data-barra-abajo]')
+      const abajo = barra ? barra.getBoundingClientRect().height : 0
+      const alto = Math.max(220, Math.floor(window.innerHeight - (r.top + window.scrollY) - abajo - 12))
+      const ancho = Math.floor(r.width)
+      setCaja((c) => (c.ancho === ancho && c.alto === alto ? c : { ancho, alto }))
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    ro.observe(document.body)
+    window.addEventListener('resize', medir)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', medir)
+    }
+  }, [el])
+  return [setEl, caja] as const
+}
+
 /** Reloj que avanza cada `ms`: para los minutos de espera de cada comanda. */
 export function useAhora(ms = 15000) {
   const [ahora, setAhora] = useState(() => Date.now())

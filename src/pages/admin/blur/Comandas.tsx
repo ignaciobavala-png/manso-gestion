@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import NuevaComanda from '../../../components/NuevaComanda'
-import { AvisoDeshacer, Accion, Cabecera, Grupo, LineaItem, Ticket, Vacio, type Deshacer } from '../../../components/Comanda'
+import { AvisoDeshacer, Accion, Cabecera, Espera, Vacio, type Deshacer } from '../../../components/Comanda'
 import {
-  textoFallo, useAhora, useCampanaAlLlegar, useComandas, usePantallaEncendida, type Comanda, type Estado,
+  textoFallo, useAhora, useCampanaAlLlegar, useComandas, usePantallaEncendida, useTablero, type Comanda, type Estado,
 } from '../../../lib/comandas'
 
 /**
@@ -18,9 +18,18 @@ import {
  *   En el pase      la cocina la sacó: suena la campana. La barra llama a la
  *                   persona ("Listo · llamar").
  *   Para entregar   llamada, esperando que venga. "Entregado" la cierra.
+ *
+ * Tablero fijo, sin scroll: cada columna muestra las que entran (las más
+ * viejas primero) y cuenta las demás en su título. El historial de
+ * entregadas y anuladas se abre con "Recientes" y tapa el tablero un rato.
  */
 
 type Columna = 'prep' | 'pase' | 'entregar'
+
+/** Alto fijo de cada comanda en el tablero: así se sabe cuántas entran sin scroll. */
+const ALTO_FILA = 76
+const ALTO_TICKET = 148
+const SEPARACION = 8
 
 const COLUMNAS: { id: Columna; titulo: string; estados: Estado[] }[] = [
   { id: 'prep', titulo: 'En preparación', estados: ['nuevo', 'preparando', 'cocinando'] },
@@ -59,10 +68,13 @@ export default function Comandas() {
   // Comandas sin comida (de antes de este cambio) no son de este canal.
   const deCocina = useMemo(() => comandas.filter((c) => c.lleva_cocina), [comandas])
 
+  // Cada columna, por orden de llegada a esa columna: lo que espera hace más, arriba.
   const porColumna = useMemo(() => {
+    const llegada = (c: Comanda) =>
+      (c.estado === 'listo' ? c.listo_at : c.estado === 'cocina_lista' ? c.cocina_lista_at : (c.tomado_at ?? c.creado_at)) ?? c.creado_at
     const m: Record<Columna, Comanda[]> = { prep: [], pase: [], entregar: [] }
     for (const col of COLUMNAS) {
-      m[col.id] = deCocina.filter((c) => col.estados.includes(c.estado))
+      m[col.id] = deCocina.filter((c) => col.estados.includes(c.estado)).sort((a, b) => llegada(a).localeCompare(llegada(b)))
     }
     return m
   }, [deCocina])
@@ -75,6 +87,10 @@ export default function Comandas() {
         .slice(0, 12),
     [deCocina],
   )
+
+  const [tableroRef, tablero] = useTablero()
+  /** Cuántas entran en una columna: el título ocupa ~40 px y cada comanda, su alto fijo. */
+  const caben = (col: Columna) => Math.max(1, Math.floor((tablero.alto - 40 + SEPARACION) / ((col === 'prep' ? ALTO_FILA : ALTO_TICKET) + SEPARACION)))
 
   // La barra levanta la vista cuando la cocina saca una comida al pase (la
   // clave incluye la hora: si vuelve al fuego y sale de nuevo, suena otra vez).
@@ -102,56 +118,73 @@ export default function Comandas() {
 
   const anular = (c: Comanda) => window.confirm(`¿Anular la comanda #${c.numero}?`) && hacer(c, 'cancelado')
 
-  const acciones = (c: Comanda) => {
-    switch (c.estado) {
-      case 'nuevo':
-      case 'preparando':
-      case 'cocinando':
-        return (
-          <div className="space-y-2">
-            <Accion tono="borde" chico onClick={() => saltearCocina(c)}>
-              La cocina no responde · marcar listo
-            </Accion>
-            <Accion tono="borde" chico onClick={() => anular(c)}>
-              Anular
-            </Accion>
-          </div>
-        )
-      case 'cocina_lista':
-        return (
-          <Accion tono="verde" onClick={() => hacer(c, 'listo')}>
-            Listo · llamar
-          </Accion>
-        )
-      case 'listo':
-        return (
-          <Accion onClick={() => hacer(c, 'entregado')}>Entregado</Accion>
-        )
-      default:
-        return null
-    }
+  const resumen = (c: Comanda) =>
+    c.items.filter((i) => i.cocina).map((i) => `${i.cantidad} ${i.nombre}`).join(' · ')
+
+  /** En preparación: fila chica. La barra no tiene nada que hacer salvo que la cocina no responda. */
+  const fila = (c: Comanda) => {
+    const cocina = estadoCocina(c) ?? 'En cocina'
+    return (
+      <article key={c.id} style={{ height: ALTO_FILA }} className="comanda-entra flex items-center gap-3 overflow-hidden rounded-xl bg-[#fffcdc] px-3 text-[#1a1a1a]">
+        <p className="w-20 shrink-0 text-3xl font-black leading-none tracking-tighter tabular-nums">#{c.numero}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-bold leading-tight">{c.nombre ?? cocina}</p>
+          <p className="truncate text-xs text-black/60">{c.nombre ? `${cocina} · ` : ''}{resumen(c)}</p>
+        </div>
+        <Espera desde={c.tomado_at ?? c.creado_at} ahora={ahora} />
+        <div className="flex shrink-0 flex-col gap-1">
+          <button onClick={() => saltearCocina(c)} className="rounded-md border border-black/25 px-2 py-0.5 text-[11px] font-bold uppercase text-black/70">Listo</button>
+          <button onClick={() => anular(c)} className="rounded-md border border-black/25 px-2 py-0.5 text-[11px] font-bold uppercase text-black/70">Anular</button>
+        </div>
+      </article>
+    )
   }
 
+  /** En el pase y para entregar: la barra tiene que hacer algo, botón grande. */
   const tarjeta = (c: Comanda) => {
-    const comida = c.items.filter((i) => i.cocina)
-    const desde = c.estado === 'listo' ? c.listo_at : c.estado === 'cocina_lista' ? c.cocina_lista_at : (c.tomado_at ?? c.creado_at)
-    const etiqueta =
-      c.estado === 'preparando' ? 'En cocina' : c.estado === 'listo' ? 'Llamado · para entregar' : undefined
+    const pase = c.estado === 'cocina_lista'
+    const desde = pase ? c.cocina_lista_at : c.listo_at
     return (
-      <Ticket key={c.id} c={c} ahora={ahora} desde={desde} etiqueta={etiqueta} resaltado={c.estado === 'cocina_lista'}>
-        {comida.length > 0 && (
-          <Grupo cocina estado={estadoCocina(c)}>
-            {comida.map((i) => <LineaItem key={i.id} i={i} apagada={c.estado !== 'cocina_lista' && c.estado !== 'listo'} />)}
-          </Grupo>
-        )}
-        {acciones(c)}
-      </Ticket>
+      <article
+        key={c.id}
+        style={{ height: ALTO_TICKET }}
+        className={`comanda-entra flex flex-col overflow-hidden rounded-2xl bg-[#fffcdc] text-[#1a1a1a] ${pase ? 'ring-4 ring-inset ring-[#2fbf5b]' : ''}`}
+      >
+        <div className={`flex items-center justify-between px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.16em] bg-[#2fbf5b] text-black`}>
+          <span>{pase ? 'Comida en el pase' : 'Llamado · para entregar'}</span>
+          <span className="opacity-80">${c.total.toLocaleString('es-AR')}</span>
+        </div>
+        <div className="flex min-h-0 flex-1 items-center gap-3 px-3">
+          <p className="shrink-0 text-5xl font-black leading-none tracking-tighter tabular-nums">#{c.numero}</p>
+          <div className="min-w-0 flex-1">
+            {c.nombre && <p className="truncate text-lg font-bold leading-tight">{c.nombre}</p>}
+            <p className="line-clamp-2 text-sm leading-snug text-black/70">{resumen(c)}</p>
+          </div>
+          <Espera desde={desde} ahora={ahora} />
+        </div>
+        <div className="px-3 pb-2.5">
+          {pase ? (
+            <Accion tono="verde" chico onClick={() => hacer(c, 'listo')}>Listo · llamar</Accion>
+          ) : (
+            <Accion chico onClick={() => hacer(c, 'entregado')}>Entregado</Accion>
+          )}
+        </div>
+      </article>
     )
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-32 pt-4">
-      <Cabecera titulo="Comandas · Barra" bajada="Cobrá, cargá la comanda y la comida va a la cocina. Suena cuando sale al pase." enVivo={enVivo}>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 pt-3">
+      <Cabecera titulo="Comandas · Barra" bajada="Cobrá, cargá la comanda y la comida va a la cocina." enVivo={enVivo}>
+        {(cerradas.length > 0 || verCerradas) && (
+          <button
+            onClick={() => setVerCerradas(!verCerradas)}
+            aria-pressed={verCerradas}
+            className={`rounded-xl border px-3 py-2 text-sm font-bold ${verCerradas ? 'border-white bg-white text-black' : 'border-white/30 text-white/80'}`}
+          >
+            {verCerradas ? 'Volver al tablero' : 'Recientes'}
+          </button>
+        )}
         <button onClick={() => setNueva(true)} className="hidden items-center gap-2 bg-[#f65200] px-4 py-2.5 font-bold uppercase text-black md:flex">
           <Plus size={20} aria-hidden /> Nueva comanda
         </button>
@@ -159,8 +192,7 @@ export default function Comandas() {
       {error && <p className="rounded-xl border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}
 
       {/* Teléfono: una columna por vez, con el conteo de cada una siempre a la vista. */}
-      <nav className="sticky top-0 z-20 -mx-4 grid grid-cols-3 gap-1.5 bg-[#003009]/95 px-4 py-2 backdrop-blur md:hidden" aria-label="Columnas">
-        {/* Cargar es lo que más se hace: arriba de todo, siempre a mano. */}
+      <nav className="grid grid-cols-3 gap-1.5 md:hidden" aria-label="Columnas">
         <button onClick={() => setNueva(true)} className="col-span-3 flex min-h-14 items-center justify-center gap-2 bg-[#f65200] text-lg font-bold uppercase text-black">
           <Plus size={22} aria-hidden /> Nueva comanda
         </button>
@@ -173,7 +205,7 @@ export default function Comandas() {
               key={col.id}
               onClick={() => setPestana(col.id)}
               aria-pressed={activa}
-              className={`relative rounded-xl px-2 py-2.5 text-center ${activa ? 'bg-white text-black' : 'bg-white/10 text-white/75'}`}
+              className={`relative rounded-xl px-2 py-2 text-center ${activa ? 'bg-white text-black' : 'bg-white/10 text-white/75'}`}
             >
               <span className="block text-2xl font-black leading-none tabular-nums">{n}</span>
               <span className="mt-1 block text-[11px] font-bold uppercase tracking-[0.06em]">{col.titulo}</span>
@@ -183,42 +215,17 @@ export default function Comandas() {
         })}
       </nav>
 
-      {cargando ? (
-        <p className="py-16 text-center text-sm text-white/60">Cargando comandas…</p>
-      ) : (
-        <div className="grid gap-5 md:grid-cols-3">
-          {COLUMNAS.map((col) => (
-            <section key={col.id} className={`${pestana === col.id ? '' : 'hidden'} space-y-4 md:block`}>
-              <h2 className="hidden items-baseline justify-between border-b border-white/15 pb-2 md:flex">
-                <span className="text-lg font-black uppercase tracking-tight text-white">{col.titulo}</span>
-                <span className="font-mono text-2xl font-bold tabular-nums text-white/70">{porColumna[col.id].length}</span>
-              </h2>
-              {porColumna[col.id].length === 0 ? (
-                <Vacio>
-                  {col.id === 'prep' ? 'Nada en preparación. Cargá una con “Nueva comanda”.' : col.id === 'pase' ? 'Nada en el pase.' : 'Nadie esperando para retirar.'}
-                </Vacio>
-              ) : (
-                porColumna[col.id].map(tarjeta)
-              )}
-            </section>
-          ))}
-        </div>
-      )}
-
-      {cerradas.length > 0 && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.03]">
-          <button onClick={() => setVerCerradas(!verCerradas)} aria-expanded={verCerradas} className="flex w-full items-center justify-between px-4 py-3 text-left">
-            <span className="text-sm font-bold text-white/80">Entregados y anulados recién</span>
-            <span className="text-xs text-white/50">{verCerradas ? 'Ocultar' : `Ver ${cerradas.length}`}</span>
-          </button>
-          {verCerradas && (
-            <ul className="divide-y divide-white/10 border-t border-white/10">
+      <div ref={tableroRef} style={tablero.alto ? { height: tablero.alto } : undefined} className="min-h-0">
+        {verCerradas ? (
+          /* El historial es lo único que puede scrollear: se mira de vez en cuando, no en el apuro. */
+          <section className="h-full overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03]">
+            <ul className="divide-y divide-white/10">
               {cerradas.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">
                   <span className="w-16 font-mono text-lg font-bold tabular-nums text-white">#{c.numero}</span>
                   <span className="min-w-0 flex-1 truncate text-sm text-white/60">
                     {c.nombre ? `${c.nombre} · ` : ''}
-                    {c.items.filter((i) => i.cocina).map((i) => `${i.cantidad} ${i.nombre}`).join(', ')}
+                    {resumen(c)}
                   </span>
                   <span className={`text-xs ${c.estado === 'cancelado' ? 'text-red-300' : 'text-white/50'}`}>{NOMBRE_ESTADO[c.estado]}</span>
                   <button
@@ -230,9 +237,39 @@ export default function Comandas() {
                 </li>
               ))}
             </ul>
-          )}
-        </section>
-      )}
+          </section>
+        ) : cargando ? (
+          <p className="py-16 text-center text-sm text-white/60">Cargando comandas…</p>
+        ) : (
+          <div className="grid h-full gap-4 md:grid-cols-3">
+            {COLUMNAS.map((col) => {
+              const lista = porColumna[col.id]
+              const n = caben(col.id)
+              const ocultas = Math.max(0, lista.length - n)
+              return (
+                <section key={col.id} className={`${pestana === col.id ? 'flex' : 'hidden'} min-h-0 flex-col md:flex`}>
+                  <h2 className="flex h-10 shrink-0 items-center justify-between border-b border-white/15">
+                    <span className="text-lg font-black uppercase tracking-tight text-white">{col.titulo}</span>
+                    <span className="flex items-center gap-2">
+                      {ocultas > 0 && <span className="bg-[#f65200] px-2 py-0.5 font-mono text-xs font-bold uppercase text-black">+{ocultas} más</span>}
+                      <span className="font-mono text-2xl font-bold tabular-nums text-white/70">{lista.length}</span>
+                    </span>
+                  </h2>
+                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden pt-3" style={{ gap: SEPARACION }}>
+                    {lista.length === 0 ? (
+                      <Vacio>
+                        {col.id === 'prep' ? 'Nada en preparación. Cargá una con “Nueva comanda”.' : col.id === 'pase' ? 'Nada en el pase.' : 'Nadie esperando para retirar.'}
+                      </Vacio>
+                    ) : (
+                      lista.slice(0, n).map(col.id === 'prep' ? fila : tarjeta)
+                    )}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        )}
+      </div>
 
       <AvisoDeshacer aviso={aviso} onCerrar={cerrarAviso} />
       {nueva && <NuevaComanda onCerrar={() => setNueva(false)} />}

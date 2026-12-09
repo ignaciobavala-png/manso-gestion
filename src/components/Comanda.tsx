@@ -64,7 +64,7 @@ export function Grupo({ cocina, estado, children }: { cocina: boolean; estado?: 
 
 /** El ticket: franja de estado, número, nombre, espera y lo que se le pase adentro. */
 export function Ticket({
-  c, ahora, desde, etiqueta, derecha, resaltado = false, children,
+  c, ahora, desde, etiqueta, derecha, resaltado = false, lleno = false, children,
 }: {
   c: Comanda
   ahora: number
@@ -75,6 +75,8 @@ export function Ticket({
   derecha?: string
   /** Pide acción de quien mira: borde grueso del color de la franja. */
   resaltado?: boolean
+  /** Ocupa todo el alto de su lugar en el tablero (pantalla de la cocina). */
+  lleno?: boolean
   children: ReactNode
 }) {
   const tono = TONO[c.estado]
@@ -82,7 +84,7 @@ export function Ticket({
     <article
       className={`comanda-entra overflow-hidden rounded-2xl bg-[#fffcdc] text-[#1a1a1a] shadow-xl shadow-black/40 ${
         resaltado ? 'ring-4 ring-[#2fbf5b]' : ''
-      }`}
+      } ${lleno ? 'flex h-full flex-col' : ''}`}
     >
       <div className={`flex items-center justify-between px-4 py-2 font-mono text-[12px] font-bold uppercase tracking-[0.16em] ${tono.franja}`}>
         <span>{etiqueta ?? tono.texto}</span>
@@ -95,7 +97,7 @@ export function Ticket({
         </div>
         <Espera desde={desde} ahora={ahora} />
       </div>
-      <div className="space-y-4 px-4 pb-4 pt-4">{children}</div>
+      <div className={lleno ? 'flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 pt-4' : 'space-y-4 px-4 pb-4 pt-4'}>{children}</div>
     </article>
   )
 }
@@ -128,17 +130,18 @@ export function Accion({
 }
 
 /** Cabecera de la pantalla: título, si está en vivo y el botón de sonido. */
-export function Cabecera({ titulo, bajada, enVivo, children }: { titulo: string; bajada: string; enVivo: boolean; children?: ReactNode }) {
+export function Cabecera({ titulo, bajada, enVivo, children }: { titulo: string; bajada?: string; enVivo: boolean; children?: ReactNode }) {
   const [sonido, setSonido] = useState(sonidoActivo)
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div>
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      {/* Una sola línea: el alto de la pantalla es para las comandas. */}
+      <div className="flex min-w-0 items-baseline gap-3">
+        <h1 className="text-3xl font-black tracking-tighter text-white">{titulo}</h1>
         <p className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.2em]">
           <span className={`h-2.5 w-2.5 rounded-full ${enVivo ? 'comanda-vivo bg-[#2fbf5b]' : 'bg-red-500'}`} aria-hidden />
           <span className={enVivo ? 'text-[#2fbf5b]' : 'text-red-300'}>{enVivo ? 'En vivo' : 'Reconectando…'}</span>
         </p>
-        <h1 className="mt-1 text-4xl font-black tracking-tighter text-white">{titulo}</h1>
-        <p className="text-sm text-white/60">{bajada}</p>
+        {bajada && <p className="hidden truncate text-sm text-white/60 xl:block">{bajada}</p>}
       </div>
       <div className="flex items-center gap-2">
         {children}
