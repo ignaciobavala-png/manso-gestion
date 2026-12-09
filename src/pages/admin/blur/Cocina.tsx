@@ -10,7 +10,7 @@ import {
  *   Entrando     la barra lo mandó. "Empezar" lo pone en el fuego.
  *   En el fuego  "Listo · al pase" avisa a la barra, que se lo da a la persona.
  *
- * Lo más viejo, primero. Las bebidas del pedido no se muestran: no son de acá.
+ * Lo más viejo, primero. Las bebidas no pasan por la cocina: no se muestran.
  */
 
 export default function Cocina() {
@@ -53,18 +53,12 @@ export default function Cocina() {
 
   const tarjeta = (c: Comanda) => {
     const comida = c.items.filter((i) => i.cocina)
-    const otras = c.items.filter((i) => !i.cocina).reduce((n, i) => n + i.cantidad, 0)
     const enFuego = c.estado === 'cocinando'
     return (
       <Ticket key={c.id} c={c} ahora={ahora} desde={c.tomado_at ?? c.creado_at} etiqueta={enFuego ? 'En el fuego' : 'Entrando'} derecha={c.nombre ?? ''}>
         <ul className="space-y-3">
           {comida.map((i) => <LineaItem key={i.id} i={i} grande />)}
         </ul>
-        {otras > 0 && (
-          <p className="font-mono text-xs uppercase tracking-[0.12em] text-black/45">
-            + {otras} {otras === 1 ? 'bebida' : 'bebidas'} de la barra
-          </p>
-        )}
         {enFuego ? (
           <Accion tono="verde" onClick={() => hacer(c, 'cocina_lista', 'al pase')}>
             Listo · al pase

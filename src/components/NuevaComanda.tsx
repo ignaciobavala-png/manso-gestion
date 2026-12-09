@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChefHat, Minus, Plus, X } from 'lucide-react'
+import { Minus, Plus, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 /**
@@ -7,6 +7,9 @@ import { supabase } from '../lib/supabase'
  * los productos, pone un nombre o seña para llamarla y la manda. La comida va
  * directo a la cocina (blur_comanda_crear, migración 057). Se cobra antes de
  * cargarla: la comanda que llega a la cocina ya está paga.
+ *
+ * Solo se carga comida (lo que en la Carta va a la cocina): las bebidas las
+ * despacha la barra en el momento y no necesitan comanda.
  *
  * Al mandarla muestra el número en grande: es lo que se le dice a la persona.
  */
@@ -35,7 +38,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
   const [nombre, setNombre] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
-  const [hecha, setHecha] = useState<{ numero: number; cocina: boolean } | null>(null)
+  const [hecha, setHecha] = useState<{ numero: number } | null>(null)
 
   useEffect(() => {
     void supabase
@@ -43,6 +46,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
       .select('id, nombre, categoria, precio, va_a_cocina')
       .eq('activo', true)
       .eq('vacante', false)
+      .eq('va_a_cocina', true)
       // `orden` es global: las categorías salen en el orden de la carta, no el alfabético.
       .order('orden')
       .order('nombre')
@@ -62,7 +66,6 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
   const visibles = (carta ?? []).filter((p) => cat === 'Todo' || p.categoria === cat)
   const lineas = (carta ?? []).filter((p) => cant[p.id])
   const total = lineas.reduce((t, p) => t + (p.precio ?? 0) * cant[p.id], 0)
-  const llevaCocina = lineas.some((p) => p.va_a_cocina)
   const unidades = lineas.reduce((n, p) => n + cant[p.id], 0)
 
   const sumar = (id: string, d: number) =>
@@ -86,7 +89,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
       return
     }
     const fila = (data as { numero: number }[] | null)?.[0]
-    setHecha({ numero: fila?.numero ?? 0, cocina: llevaCocina })
+    setHecha({ numero: fila?.numero ?? 0 })
   }
 
   const otra = () => {
@@ -111,9 +114,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
           <p className="font-mono text-sm font-bold uppercase tracking-[0.25em] text-[#f65200]">Decile su número</p>
           <p className="comanda-entra text-[clamp(96px,30vw,220px)] font-black leading-none tracking-tighter text-white tabular-nums">#{hecha.numero}</p>
           {nombre.trim() && <p className="text-3xl font-bold text-white">{nombre.trim()}</p>}
-          <p className="max-w-sm text-base text-white/70">
-            {hecha.cocina ? 'La comida ya está en la pantalla de la cocina.' : 'Quedó en la columna de la barra.'}
-          </p>
+          <p className="max-w-sm text-base text-white/70">La comida ya está en la pantalla de la cocina.</p>
           <div className="flex w-full max-w-sm flex-col gap-3">
             <button onClick={otra} className="min-h-14 bg-[#f65200] text-lg font-bold uppercase text-black">+ Otra comanda</button>
             <button onClick={onCerrar} className="min-h-12 border-2 border-white/30 font-bold uppercase text-white">Volver a las comandas</button>
@@ -141,7 +142,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {errorCarta && <p className="text-sm text-red-200">{errorCarta}</p>}
             {carta === null && !errorCarta && <p className="py-10 text-center text-sm text-white/60">Cargando la carta…</p>}
-            {carta?.length === 0 && <p className="py-10 text-center text-sm text-white/60">La carta está vacía. Cargala en BLUR → Carta.</p>}
+            {carta?.length === 0 && <p className="py-10 text-center text-sm text-white/60">No hay comida en la carta. En BLUR → Carta, marcá qué va a la cocina.</p>}
             <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {visibles.map((p) => {
                 const n = cant[p.id] ?? 0
@@ -156,7 +157,6 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
                       <span className="pr-9 text-[17px] font-bold leading-tight tracking-tight">{p.nombre}</span>
                       <span className="mt-2 flex items-center gap-2 font-mono text-[13px]">
                         {p.precio === null ? 'sin precio' : pesos(p.precio)}
-                        {p.va_a_cocina && <ChefHat size={15} aria-label="Va a la cocina" />}
                       </span>
                       {n > 0 && (
                         <span className="absolute right-2 top-2 flex h-8 min-w-8 items-center justify-center rounded-full bg-[#f65200] px-2 font-mono text-sm font-bold text-black">
@@ -177,7 +177,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
                 {lineas.map((p) => (
                   <li key={p.id} className="flex items-center gap-3 text-white">
                     <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-                      {p.nombre} {p.va_a_cocina && <ChefHat size={14} className="inline -translate-y-px opacity-70" aria-label="Va a la cocina" />}
+                      {p.nombre}
                     </span>
                     <button onClick={() => sumar(p.id, -1)} aria-label={`Quitar ${p.nombre}`} className="flex h-9 w-9 items-center justify-center border-2 border-white/30">
                       <Minus size={16} aria-hidden />
@@ -212,7 +212,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
               disabled={lineas.length === 0 || enviando}
               className="mt-3 min-h-14 w-full bg-[#f65200] text-lg font-bold uppercase tracking-[0.04em] text-black disabled:opacity-35"
             >
-              {enviando ? 'Mandando…' : llevaCocina ? 'Mandar a cocina' : 'Cargar comanda'}
+              {enviando ? 'Mandando…' : 'Mandar a cocina'}
             </button>
           </div>
         </>

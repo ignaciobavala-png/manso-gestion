@@ -7,6 +7,7 @@ export const config = {
 
 const CONTROL_EMAIL = 'control@manso.internal'
 const EMPLEADO_EMAIL = 'empleado@manso.internal'
+const BLUR_EMAIL = 'blur@manso.internal'
 
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') {
@@ -37,7 +38,7 @@ export default async function handler(req: Request): Promise<Response> {
     return json({ error: 'La contraseña debe tener al menos 6 caracteres' }, 400)
   }
 
-  if (role !== 'control' && role !== 'empleado') {
+  if (role !== 'control' && role !== 'empleado' && role !== 'blur') {
     return json({ error: 'Rol inválido' }, 400)
   }
 
@@ -74,7 +75,7 @@ export default async function handler(req: Request): Promise<Response> {
   })
 
   // Buscar el usuario target por email
-  const targetEmail = role === 'control' ? CONTROL_EMAIL : EMPLEADO_EMAIL
+  const targetEmail = role === 'control' ? CONTROL_EMAIL : role === 'blur' ? BLUR_EMAIL : EMPLEADO_EMAIL
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore — auth.admin existe en runtime (mismo motivo que arriba)
   const { data: listData, error: listError } = await adminClient.auth.admin.listUsers({ perPage: 1000 })

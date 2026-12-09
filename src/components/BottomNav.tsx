@@ -11,33 +11,36 @@ export default function BottomNav() {
   // La ruta sigue viva: esto saca el tab, no cierra la puerta.
   const { secciones } = useSecciones()
 
-  const tabs: { path: string; label: string; Icon: LucideIcon }[] = [
-    ...(role === 'control' || role === 'owner'
-      ? [
-          { path: '/admin/home', label: 'Control', Icon: LayoutDashboard },
-          ...(enPanel(secciones.publico)
-            ? [{ path: '/admin/publico', label: 'Público', Icon: Globe }]
-            : []),
-        ]
-      : []),
-    ...(enPanel(secciones.cowork) && (role === 'control' || role === 'owner')
-      ? [{ path: '/admin/cowork', label: 'Cowork', Icon: Laptop }]
-      : []),
-    // BLUR para todo el staff: el empleado entra a Comandas y Cocina.
-    { path: '/admin/blur', label: 'BLUR', Icon: Waves },
-    ...(role === 'owner'
-      ? [
-          { path: '/admin/comunidad', label: 'Comunidad', Icon: Users },
-          { path: '/admin/stats', label: 'Stats', Icon: TrendingUp },
-          { path: '/admin/contabilidad', label: 'Contab.', Icon: Calculator },
-        ]
-      : []),
-    ...(enPanel(secciones.cineclub) && role === 'owner'
-      ? [{ path: '/admin/cineclub', label: 'Cineclub', Icon: Clapperboard }]
-      : []),
-    ...(enPanel(secciones.barra) ? [{ path: '/admin/barra', label: 'Barra', Icon: Beer }] : []),
-    { path: '/admin/entradas', label: 'Entradas', Icon: Ticket },
-  ]
+  // La cuenta de BLUR solo ve su sección (y el botón de salir).
+  const tabs: { path: string; label: string; Icon: LucideIcon }[] = role === 'blur'
+    ? [{ path: '/admin/blur', label: 'BLUR', Icon: Waves }]
+    : [
+        ...(role === 'control' || role === 'owner'
+          ? [
+              { path: '/admin/home', label: 'Control', Icon: LayoutDashboard },
+              ...(enPanel(secciones.publico)
+                ? [{ path: '/admin/publico', label: 'Público', Icon: Globe }]
+                : []),
+            ]
+          : []),
+        ...(enPanel(secciones.cowork) && (role === 'control' || role === 'owner')
+          ? [{ path: '/admin/cowork', label: 'Cowork', Icon: Laptop }]
+          : []),
+        // BLUR para todo el staff: el empleado entra a Comandas y Cocina.
+        { path: '/admin/blur', label: 'BLUR', Icon: Waves },
+        ...(role === 'owner'
+          ? [
+              { path: '/admin/comunidad', label: 'Comunidad', Icon: Users },
+              { path: '/admin/stats', label: 'Stats', Icon: TrendingUp },
+              { path: '/admin/contabilidad', label: 'Contab.', Icon: Calculator },
+            ]
+          : []),
+        ...(enPanel(secciones.cineclub) && role === 'owner'
+          ? [{ path: '/admin/cineclub', label: 'Cineclub', Icon: Clapperboard }]
+          : []),
+        ...(enPanel(secciones.barra) ? [{ path: '/admin/barra', label: 'Barra', Icon: Beer }] : []),
+        { path: '/admin/entradas', label: 'Entradas', Icon: Ticket },
+      ]
 
   const handleSignOut = async () => {
     await signOut()

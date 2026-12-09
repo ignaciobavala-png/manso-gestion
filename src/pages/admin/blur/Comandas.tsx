@@ -9,12 +9,14 @@ import {
 /**
  * Pantalla de la BARRA. El sistema es interno: la persona pide en persona, la
  * barra carga la comanda ("+ Nueva comanda") y la comida va directo a la
- * cocina. Se cobra al pedir: la comanda que se carga ya está paga. Tres
+ * cocina. Es el canal barra ↔ cocina: solo comida. Las bebidas las despacha la
+ * barra en el momento y no se muestran. Se cobra al pedir: la comanda que se
+ * carga ya está paga. Tres
  * columnas (en el teléfono, tres pestañas):
  *
- *   En preparación  la cocina la está haciendo (o la barra, si es solo bebida).
- *   En el pase      la cocina la sacó: suena la campana. La barra junta las
- *                   bebidas y llama a la persona ("Listo · llamar").
+ *   En preparación  la cocina la está haciendo.
+ *   En el pase      la cocina la sacó: suena la campana. La barra llama a la
+ *                   persona ("Listo · llamar").
  *   Para entregar   llamada, esperando que venga. "Entregado" la cierra.
  */
 
@@ -54,21 +56,24 @@ export default function Comandas() {
   const [verCerradas, setVerCerradas] = useState(false)
   const cerrarAviso = useCallback(() => setAviso(null), [])
 
+  // Comandas sin comida (de antes de este cambio) no son de este canal.
+  const deCocina = useMemo(() => comandas.filter((c) => c.lleva_cocina), [comandas])
+
   const porColumna = useMemo(() => {
     const m: Record<Columna, Comanda[]> = { prep: [], pase: [], entregar: [] }
     for (const col of COLUMNAS) {
-      m[col.id] = comandas.filter((c) => col.estados.includes(c.estado))
+      m[col.id] = deCocina.filter((c) => col.estados.includes(c.estado))
     }
     return m
-  }, [comandas])
+  }, [deCocina])
 
   const cerradas = useMemo(
     () =>
-      comandas
+      deCocina
         .filter((c) => c.estado === 'entregado' || c.estado === 'cancelado')
         .sort((a, b) => b.actualizado_at.localeCompare(a.actualizado_at))
         .slice(0, 12),
-    [comandas],
+    [deCocina],
   )
 
   // La barra levanta la vista cuando la cocina saca una comida al pase (la
@@ -104,15 +109,9 @@ export default function Comandas() {
       case 'cocinando':
         return (
           <div className="space-y-2">
-            {c.lleva_cocina ? (
-              <Accion tono="borde" chico onClick={() => saltearCocina(c)}>
-                La cocina no responde · marcar listo
-              </Accion>
-            ) : (
-              <Accion tono="verde" onClick={() => hacer(c, 'listo')}>
-                Listo · llamar
-              </Accion>
-            )}
+            <Accion tono="borde" chico onClick={() => saltearCocina(c)}>
+              La cocina no responde · marcar listo
+            </Accion>
             <Accion tono="borde" chico onClick={() => anular(c)}>
               Anular
             </Accion>
@@ -134,18 +133,12 @@ export default function Comandas() {
   }
 
   const tarjeta = (c: Comanda) => {
-    const bebidas = c.items.filter((i) => !i.cocina)
     const comida = c.items.filter((i) => i.cocina)
     const desde = c.estado === 'listo' ? c.listo_at : c.estado === 'cocina_lista' ? c.cocina_lista_at : (c.tomado_at ?? c.creado_at)
     const etiqueta =
-      c.estado === 'preparando' && c.lleva_cocina ? 'En cocina' : c.estado === 'preparando' ? 'Solo barra' : c.estado === 'listo' ? 'Llamado · para entregar' : undefined
+      c.estado === 'preparando' ? 'En cocina' : c.estado === 'listo' ? 'Llamado · para entregar' : undefined
     return (
       <Ticket key={c.id} c={c} ahora={ahora} desde={desde} etiqueta={etiqueta} resaltado={c.estado === 'cocina_lista'}>
-        {bebidas.length > 0 && (
-          <Grupo cocina={false}>
-            {bebidas.map((i) => <LineaItem key={i.id} i={i} />)}
-          </Grupo>
-        )}
         {comida.length > 0 && (
           <Grupo cocina estado={estadoCocina(c)}>
             {comida.map((i) => <LineaItem key={i.id} i={i} apagada={c.estado !== 'cocina_lista' && c.estado !== 'listo'} />)}
@@ -225,7 +218,7 @@ export default function Comandas() {
                   <span className="w-16 font-mono text-lg font-bold tabular-nums text-white">#{c.numero}</span>
                   <span className="min-w-0 flex-1 truncate text-sm text-white/60">
                     {c.nombre ? `${c.nombre} · ` : ''}
-                    {c.items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ')}
+                    {c.items.filter((i) => i.cocina).map((i) => `${i.cantidad} ${i.nombre}`).join(', ')}
                   </span>
                   <span className={`text-xs ${c.estado === 'cancelado' ? 'text-red-300' : 'text-white/50'}`}>{NOMBRE_ESTADO[c.estado]}</span>
                   <button

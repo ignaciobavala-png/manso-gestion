@@ -6,10 +6,15 @@ import { supabase } from '../lib/supabase'
 const CONTROL_EMAIL = 'control@manso.internal'
 const EMPLEADO_EMAIL = 'empleado@manso.internal'
 const OWNER_EMAIL = 'owner@manso.internal'
+// Cuenta del staff de BLUR: solo Comandas, Cocina y la pantalla de Retirar.
+// El usuario es fijo (no vive en venue_config); la contraseña se cambia desde
+// Configuración como las demás.
+const BLUR_EMAIL = 'blur@manso.internal'
+export const BLUR_USERNAME = 'cajablur'
 
 const DEFAULT_USERNAMES = { control: 'control22', empleados: 'empleados', owner: 'ah33' }
 
-type Role = 'owner' | 'control' | 'empleado' | null
+export type Role = 'owner' | 'control' | 'empleado' | 'blur' | null
 
 interface AuthContextType {
   session: Session | null
@@ -27,6 +32,7 @@ function getRoleFromEmail(email: string | undefined): Role {
   if (email === OWNER_EMAIL) return 'owner'
   if (email === CONTROL_EMAIL) return 'control'
   if (email === EMPLEADO_EMAIL) return 'empleado'
+  if (email === BLUR_EMAIL) return 'blur'
   return null
 }
 
@@ -142,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (u === usernames.owner.toLowerCase()) email = OWNER_EMAIL
     else if (u === usernames.control.toLowerCase()) email = CONTROL_EMAIL
     else if (u === usernames.empleados.toLowerCase()) email = EMPLEADO_EMAIL
+    else if (u === BLUR_USERNAME) email = BLUR_EMAIL
 
     if (!email) return null
 

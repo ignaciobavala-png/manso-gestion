@@ -1,11 +1,11 @@
 import { Check, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth, BLUR_USERNAME } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { compressImage } from '../../lib/compressImage'
 import { useVenueConfig, sincronizarVenueConfig } from '../../store/useVenueConfig'
 
-type Target = 'control' | 'empleado'
+type Target = 'control' | 'empleado' | 'blur'
 type Step = 'idle' | 'form' | 'success' | 'error'
 
 interface Flow {
@@ -280,12 +280,14 @@ export default function Configuracion() {
         <button onClick={reset} className="self-start text-gray-400 text-sm mb-6">← Volver</button>
 
         <p className="text-white font-semibold mb-1">
-          {flow.target === 'control' ? 'Tu contraseña' : 'Contraseña de empleados'}
+          {flow.target === 'control' ? 'Tu contraseña' : flow.target === 'blur' ? 'Contraseña del staff de BLUR' : 'Contraseña de empleados'}
         </p>
         <p className="text-gray-400 text-sm mb-6">
           {flow.target === 'control'
             ? 'Usá una contraseña segura. La vas a necesitar para entrar al panel.'
-            : 'Todos los empleados usarán esta contraseña para acceder a Barra y Entradas.'}
+            : flow.target === 'blur'
+              ? `El staff de BLUR entra con el usuario "${BLUR_USERNAME}" y esta contraseña. Solo ve Comandas, Cocina y Retirar.`
+              : 'Todos los empleados usarán esta contraseña para acceder a Barra y Entradas.'}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -354,7 +356,9 @@ export default function Configuracion() {
           <p className="text-gray-400 text-sm mt-1">
             {flow.target === 'control'
               ? 'Usá la nueva contraseña la próxima vez que ingreses.'
-              : 'Los empleados ya pueden usar la nueva contraseña.'}
+              : flow.target === 'blur'
+                ? 'El staff de BLUR ya puede usar la nueva contraseña.'
+                : 'Los empleados ya pueden usar la nueva contraseña.'}
           </p>
         </div>
         <button onClick={reset} className="text-gray-400 text-sm underline underline-offset-2">Volver</button>
@@ -533,6 +537,16 @@ export default function Configuracion() {
           <div className="text-left">
             <p className="text-white text-sm font-medium">Contraseña de empleados</p>
             <p className="text-gray-400 text-sm">Acceso a Barra y Entradas</p>
+          </div>
+          <span className="text-gray-400 text-lg">›</span>
+        </button>
+        <button
+          onClick={() => startFlow('blur')}
+          className="w-full flex items-center justify-between bg-white/10 hover:bg-white/20 rounded-xl px-4 py-3.5 transition-colors"
+        >
+          <div className="text-left">
+            <p className="text-white text-sm font-medium">Contraseña del staff de BLUR</p>
+            <p className="text-gray-400 text-sm">Usuario <span className="font-mono">{BLUR_USERNAME}</span> · solo Comandas, Cocina y Retirar</p>
           </div>
           <span className="text-gray-400 text-lg">›</span>
         </button>

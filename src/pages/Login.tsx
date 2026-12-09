@@ -18,7 +18,7 @@ export default function Login() {
   const destino = ir && /^\/(admin|pantalla)\/[\w/-]*$/.test(ir) ? ir : null
 
   if (session) {
-    return <Navigate to={destino ?? (role === 'control' ? '/admin/home' : '/admin/barra')} replace />
+    return <Navigate to={destino ?? (role === 'control' ? '/admin/home' : role === 'blur' ? '/admin/blur/comandas' : '/admin/barra')} replace />
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,6 +36,8 @@ export default function Login() {
       navigate('/admin/home')
     } else if (role === 'empleado') {
       navigate('/admin/barra')
+    } else if (role === 'blur') {
+      navigate('/admin/blur/comandas')
     } else {
       setError('Usuario o contraseña incorrectos')
       setPassword('')
