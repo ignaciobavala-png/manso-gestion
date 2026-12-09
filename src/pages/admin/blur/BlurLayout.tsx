@@ -13,7 +13,7 @@ import { useAuth } from '../../../context/AuthContext'
  * manso-club. La carta de la Barra sí se carga acá.
  */
 const PESTANAS = [
-  { to: '/admin/blur/comandas', texto: 'Comandas', staff: true },
+  { to: '/admin/blur/comandas', texto: 'Caja', staff: true },
   { to: '/admin/blur/cocina', texto: 'Cocina', staff: true },
   { to: '/admin/blur/invitados', texto: 'Invitados', staff: false },
   { to: '/admin/blur/staff', texto: 'Staff', staff: false },

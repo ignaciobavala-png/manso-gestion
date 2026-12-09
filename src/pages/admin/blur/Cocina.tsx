@@ -11,11 +11,14 @@ import {
  * comandas van en una fila, de la más vieja (izquierda) a la más nueva; el
  * color de la franja dice en qué está:
  *
- *   Entrando     la barra la mandó. "Empezar" la pone en el fuego.
- *   En el fuego  "Listo · al pase" avisa a la barra, que llama a la persona.
+ *   Entrando     la caja la mandó. "Empezar" la pone en el fuego.
+ *   En el fuego  "Listo · a retirar" pone el número en la TV de Retirar.
  *
- * Si hay más de las que entran a lo ancho, las nuevas esperan contadas en la
- * franja de abajo y van apareciendo a medida que salen las otras.
+ * La cocina también entrega: lo que está para retirar queda en la franja de
+ * abajo con su botón "Entregado". La caja no sigue el proceso, solo carga.
+ *
+ * Si hay más comandas de las que entran a lo ancho, las nuevas esperan
+ * contadas en la franja de abajo y van apareciendo a medida que salen las otras.
  * Las bebidas no pasan por la cocina: no se muestran.
  */
 
@@ -31,15 +34,15 @@ export default function Cocina() {
   const cerrarAviso = useCallback(() => setAviso(null), [])
   const [tableroRef, tablero] = useTablero()
 
-  const { abiertas, salieron } = useMemo(() => {
+  const { abiertas, retirar } = useMemo(() => {
     const deCocina = comandas.filter((c) => c.lleva_cocina)
     const porTomado = (a: Comanda, b: Comanda) => (a.tomado_at ?? a.creado_at).localeCompare(b.tomado_at ?? b.creado_at)
     return {
       abiertas: deCocina.filter((c) => c.estado === 'preparando' || c.estado === 'cocinando').sort(porTomado),
-      salieron: deCocina
+      // 'cocina_lista' es del flujo anterior (la caja llamaba): también se entrega desde acá.
+      retirar: deCocina
         .filter((c) => c.estado === 'cocina_lista' || c.estado === 'listo')
-        .sort((a, b) => (b.cocina_lista_at ?? '').localeCompare(a.cocina_lista_at ?? ''))
-        .slice(0, 6),
+        .sort((a, b) => (a.listo_at ?? a.cocina_lista_at ?? '').localeCompare(b.listo_at ?? b.cocina_lista_at ?? '')),
     }
   }, [comandas])
 
@@ -76,8 +79,8 @@ export default function Cocina() {
           {comida.map((i) => <LineaItem key={i.id} i={i} grande={comida.length <= 5} />)}
         </ul>
         {enFuego ? (
-          <Accion tono="verde" onClick={() => hacer(c, 'cocina_lista', 'al pase')}>
-            Listo · al pase
+          <Accion tono="verde" onClick={() => hacer(c, 'listo', 'en la pantalla para retirar')}>
+            Listo · a retirar
           </Accion>
         ) : (
           <Accion tono="naranja" onClick={() => hacer(c, 'cocinando', 'en el fuego')}>
@@ -112,8 +115,8 @@ export default function Cocina() {
           )}
         </div>
 
-        {/* Franja de abajo: lo que espera lugar y lo que ya salió. Una sola línea. */}
-        {(enEspera.length > 0 || salieron.length > 0) && (
+        {/* Franja de abajo: lo que espera lugar y lo que está para retirar. Una sola línea. */}
+        {(enEspera.length > 0 || retirar.length > 0) && (
           <div className="flex shrink-0 items-center gap-4 overflow-hidden rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2">
             {enEspera.length > 0 && (
               <p className="flex shrink-0 items-center gap-2">
@@ -121,18 +124,20 @@ export default function Cocina() {
                 <span className="font-mono text-lg font-bold tabular-nums text-white">{enEspera.map((c) => `#${c.numero}`).join('  ')}</span>
               </p>
             )}
-            {salieron.length > 0 && (
-              <ul className="ml-auto flex min-w-0 items-center gap-2 overflow-hidden">
-                <li className="shrink-0 text-xs font-bold uppercase tracking-[0.1em] text-white/50">Salieron</li>
-                {salieron.map((c) => (
-                  <li key={c.id} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 py-1 pl-2 pr-1">
-                    <span className="font-mono font-bold tabular-nums text-white">#{c.numero}</span>
+            {retirar.length > 0 && (
+              <ul className="flex min-w-0 items-center gap-2 overflow-hidden">
+                <li className="shrink-0 text-xs font-bold uppercase tracking-[0.1em] text-[#2fbf5b]">Para retirar ({retirar.length})</li>
+                {retirar.map((c) => (
+                  <li key={c.id} className="flex shrink-0 items-center gap-2 rounded-lg bg-[#fffcdc] py-1 pl-3 pr-1 text-[#1a1a1a]">
+                    <span className="font-mono text-xl font-black tabular-nums">#{c.numero}</span>
                     {c.estado === 'cocina_lista' ? (
-                      <button onClick={() => hacer(c, 'cocinando', 'volvió al fuego')} className="rounded-md border border-white/20 px-1.5 py-0.5 text-xs text-white/70">
-                        Volver
+                      <button onClick={() => hacer(c, 'listo', 'en la pantalla para retirar')} className="min-h-10 bg-[#2fbf5b] px-3 text-sm font-bold uppercase">
+                        Llamar
                       </button>
                     ) : (
-                      <span className="pr-1 text-xs text-white/50">avisado</span>
+                      <button onClick={() => hacer(c, 'entregado', 'entregado')} className="min-h-10 bg-[#1a1a1a] px-3 text-sm font-bold uppercase text-[#fffcdc]">
+                        Entregado
+                      </button>
                     )}
                   </li>
                 ))}
