@@ -238,6 +238,17 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   const [error, setError] = useState('')
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('transferencia')
   const [monedaExt, setMonedaExt] = useState<MonedaExterior>('USD')
+  // Cotización para mostrar el precio en USD/EUR cuando nadie lo cargó a mano
+  // (api/cotizacion.ts). Sin respuesta, esas monedas no se ofrecen.
+  const [cotizacion, setCotizacion] = useState<{ usdArs: number; eurPorUsd: number } | null>(null)
+  useEffect(() => {
+    let vivo = true
+    fetch('/api/cotizacion')
+      .then(r => (r.ok ? r.json() : null))
+      .then(c => { if (vivo && c && c.usdArs > 0 && c.eurPorUsd > 0) setCotizacion({ usdArs: c.usdArs, eurPorUsd: c.eurPorUsd }) })
+      .catch(() => {})
+    return () => { vivo = false }
+  }, [])
   const [copiado, setCopiado] = useState<string | null>(null)
   // Tipos de entrada (039). Vacío = evento de un solo precio, como siempre.
   const [tipos, setTipos] = useState<TipoPublico[]>([])
@@ -397,19 +408,25 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   // el evento entero y no el tipo elegido: si no, la opción aparecía y
   // desaparecía al cambiar de tipo y la página volvía sola a pesos. Es sólo
   // para mostrar: el servidor vuelve a validar todo y pone el precio.
+  // Un precio cargado a mano manda; si no hay, el de pesos convertido (misma
+  // cuenta que api/_lib/cotizacion.ts: entero hacia arriba).
   const precioEn = (
     m: MonedaExterior,
     fila: { precio_usd: number | null; precio_eur: number | null } | null | undefined,
+    pesos: number | null | undefined,
   ): number | null => {
     const p = m === 'USD' ? fila?.precio_usd : fila?.precio_eur
-    return p && p > 0 ? p : null
+    if (p && p > 0) return p
+    if (!cotizacion || !pesos || pesos <= 0) return null
+    const usd = pesos / cotizacion.usdArs
+    return Math.ceil(m === 'USD' ? usd : usd * cotizacion.eurPorUsd) || null
   }
   const monedasExterior = activeEvent?.is_paid && activeEvent.exterior_habilitado
     ? MONEDAS_EXTERIOR.filter(m =>
         (m === 'USD' ? activeEvent.exterior_datos_usd : activeEvent.exterior_datos_eur)?.trim() &&
         (conTipos
-          ? tipos.some(t => t.estado_efectivo === 'en_venta' && precioEn(m, t) !== null)
-          : precioEn(m, activeEvent) !== null))
+          ? tipos.some(t => t.estado_efectivo === 'en_venta' && precioEn(m, t, t.precio) !== null)
+          : precioEn(m, activeEvent, activeEvent.regular_ticket_price) !== null))
     : []
   const aceptaExterior = monedasExterior.length > 0
   const pagandoDesdeExterior = metodoPago === 'exterior' && aceptaExterior
@@ -426,12 +443,12 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
       setMetodoPago('exterior')
     }
   }, [pagoExteriorInicial, aceptaExterior])
-  const tipoSinPrecioExterior = pagandoDesdeExterior && conTipos && !!tipoSel && precioEn(monedaPago, tipoSel) === null
+  const tipoSinPrecioExterior = pagandoDesdeExterior && conTipos && !!tipoSel && precioEn(monedaPago, tipoSel, tipoSel.precio) === null
   const datosCuentaExt = parsearDatosCuenta(monedaPago === 'USD' ? activeEvent?.exterior_datos_usd : activeEvent?.exterior_datos_eur)
 
   // Con tipos, el precio es el del tipo (por unidad: un pack es una unidad).
   const basePrice = pagandoDesdeExterior
-    ? precioEn(monedaPago, conTipos ? tipoSel : activeEvent) ?? 0
+    ? (conTipos ? precioEn(monedaPago, tipoSel, tipoSel?.precio) : precioEn(monedaPago, activeEvent, activeEvent?.regular_ticket_price)) ?? 0
     : conTipos ? tipoSel?.precio ?? 0 : activeEvent?.regular_ticket_price ?? 0
   const surcharge = activeEvent?.mp_surcharge_pct ?? 0
 
@@ -778,7 +795,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                 <div className="space-y-2">
                   <label className="text-white/70 text-xs font-medium block">Tipo de entrada</label>
                   {tipos.map(t => {
-                    const precioExt = pagandoDesdeExterior ? precioEn(monedaPago, t) : null
+                    const precioExt = pagandoDesdeExterior ? precioEn(monedaPago, t, t.precio) : null
                     const disponible = t.estado_efectivo === 'en_venta' && (!pagandoDesdeExterior || precioExt !== null)
                     const elegido = t.id === tipoId
                     return (

@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { getCotizacion, pesosAExterior, type Cotizacion } from './cotizacion'
 
 // Lógica compartida de registro de entradas. La usan tanto el flujo de
 // transferencia (api/registro-entrada.ts) como el de Mercado Pago
@@ -305,7 +306,7 @@ export async function registrarTickets(input: RegistroInput): Promise<RegistroRe
   const moneda = input.moneda ?? 'ARS'
   const precioUnitario = !event.is_paid
     ? null
-    : moneda === 'ARS' ? event.regular_ticket_price : precioExterior(event, moneda)
+    : moneda === 'ARS' ? event.regular_ticket_price : precioExterior(event, moneda, event.regular_ticket_price, await cotizacionSiHaceFalta(event.is_paid, moneda))
   if (event.is_paid && moneda !== 'ARS' && precioUnitario === null) {
     return { ok: false, status: 400, error: `Esta entrada no se vende en ${moneda}` }
   }
@@ -360,13 +361,25 @@ function esReservada(r: EstadoFila): boolean {
   return false
 }
 
-/** Precio en USD/EUR de un evento sin tipos o de un tipo. null = no se vende en esa moneda. */
+/** Sólo se consulta la cotización cuando se va a cobrar en USD/EUR una entrada paga. */
+async function cotizacionSiHaceFalta(esPago: boolean, moneda: 'ARS' | 'USD' | 'EUR'): Promise<Cotizacion | null> {
+  return esPago && moneda !== 'ARS' ? getCotizacion() : null
+}
+
+/**
+ * Precio en USD/EUR de un evento sin tipos o de un tipo. Un precio cargado a
+ * mano manda; si no hay, se convierte el de pesos con la cotización del día
+ * (api/_lib/cotizacion.ts). null = no se vende en esa moneda.
+ */
 function precioExterior(
   fila: { precio_usd: number | null; precio_eur: number | null },
-  moneda: 'USD' | 'EUR'
+  moneda: 'USD' | 'EUR',
+  precioPesos: number,
+  cot: Cotizacion | null
 ): number | null {
   const p = Number(moneda === 'USD' ? fila.precio_usd : fila.precio_eur)
-  return Number.isFinite(p) && p > 0 ? p : null
+  if (Number.isFinite(p) && p > 0) return p
+  return pesosAExterior(Number(precioPesos), moneda, cot)
 }
 
 /** El pago desde el exterior tiene que estar prendido y con la cuenta de esa moneda cargada. */
@@ -548,7 +561,9 @@ async function registrarConTipo(
   // el recargo (api/mp/preferencia.ts). Desde el exterior, el del tipo en esa
   // moneda; un tipo sin precio en esa moneda no se vende así.
   const moneda = input.moneda ?? 'ARS'
-  const precioUnidad = moneda === 'ARS' ? tipo.precio : precioExterior(tipo, moneda)
+  const precioUnidad = moneda === 'ARS'
+    ? tipo.precio
+    : precioExterior(tipo, moneda, tipo.precio, await cotizacionSiHaceFalta(event.is_paid, moneda))
   if (event.is_paid && precioUnidad === null) {
     return { ok: false, status: 400, error: `"${tipo.nombre}" no se vende en ${moneda}` }
   }
