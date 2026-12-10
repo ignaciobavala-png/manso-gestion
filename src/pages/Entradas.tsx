@@ -28,7 +28,7 @@ export default function Entradas(): React.JSX.Element {
   const [showInvitadoInput, setShowInvitadoInput] = useState(false)
   const [invitadoName, setInvitadoName] = useState('')
   const [submittingInvitado, setSubmittingInvitado] = useState(false)
-  const [mansoTicketPending, setMansoTicketPending] = useState<{ ticketId: string; token: string; name: string; paymentVerified: boolean; paymentProvider: string | null; eventoPago: boolean; isWildcard: boolean; tipo: string | null; evento: string | null } | null>(null)
+  const [mansoTicketPending, setMansoTicketPending] = useState<{ ticketId: string; token: string; name: string; paymentVerified: boolean; paymentProvider: string | null; eventoPago: boolean; isWildcard: boolean; tipo: string | null; evento: string | null; comprobante?: string | null } | null>(null)
   const [validating, setValidating] = useState(false)
   const [alertModal, setAlertModal] = useState({
     isOpen: false,
@@ -147,7 +147,7 @@ export default function Entradas(): React.JSX.Element {
 
     const { data, error } = await supabase
       .from('ticket_registrations')
-      .select('id, name, event_id, used_at, payment_verified, is_banned, payment_provider, mp_expires_at, ticket_type_nombre, pack_pos, pack_size, events(is_paid, name, start_date, end_date)')
+      .select('id, name, event_id, used_at, payment_verified, is_banned, payment_provider, mp_expires_at, receipt_url, ticket_type_nombre, pack_pos, pack_size, events(is_paid, name, start_date, end_date)')
       .eq('token', token)
       .single()
 
@@ -176,6 +176,35 @@ export default function Entradas(): React.JSX.Element {
         type: 'error'
       })
       return
+    }
+
+    // Mercado Pago sin acreditar: el comprador nunca recibió este QR (sólo
+    // sale con el pago aprobado), así que si llegó a la puerta es una captura
+    // del panel o de otra persona. No entra; si de verdad pagó, "Revisar en
+    // MP" en Entradas registradas lo acredita y ahí sí.
+    if (eventoDelTicketEsPago(data) && !data.payment_verified && data.payment_provider === 'mercadopago') {
+      setValidating(false)
+      setAlertModal({
+        isOpen: true,
+        message: 'Mercado Pago no acreditó este pago. No puede ingresar. Si dice que pagó, tocá "Revisar en MP" en Entradas registradas.',
+        type: 'error'
+      })
+      return
+    }
+
+    // Transferencia sin verificar en un evento pago: no entra con sólo
+    // confirmar. El staff tiene que mirar el comprobante y marcar el pago
+    // como verificado acá mismo (handleConfirmMansoTicket).
+    let comprobante: string | null = null
+    if (eventoDelTicketEsPago(data) && !data.payment_verified && data.receipt_url) {
+      const marca = '/public/comprobantes/'
+      const i = data.receipt_url.indexOf(marca)
+      if (i !== -1) {
+        const { data: firmado } = await supabase.storage
+          .from('comprobantes')
+          .createSignedUrl(data.receipt_url.slice(i + marca.length), 3600)
+        comprobante = firmado?.signedUrl ?? null
+      }
     }
 
     const tipo = etiquetaTipo(data)
@@ -207,7 +236,7 @@ export default function Entradas(): React.JSX.Element {
         return
       }
 
-      setMansoTicketPending({ ticketId: data.id, token, name: data.name, paymentVerified: data.payment_verified, paymentProvider: data.payment_provider, eventoPago: eventoDelTicketEsPago(data), isWildcard: true, tipo, evento: null })
+      setMansoTicketPending({ ticketId: data.id, token, name: data.name, paymentVerified: data.payment_verified, paymentProvider: data.payment_provider, eventoPago: eventoDelTicketEsPago(data), isWildcard: true, tipo, evento: null, comprobante })
       return
     }
 
@@ -234,12 +263,26 @@ export default function Entradas(): React.JSX.Element {
       return
     }
 
-    setMansoTicketPending({ ticketId: data.id, token, name: data.name, paymentVerified: data.payment_verified, paymentProvider: data.payment_provider, eventoPago: eventoDelTicketEsPago(data), isWildcard: false, tipo, evento: evento?.name ?? null })
+    setMansoTicketPending({ ticketId: data.id, token, name: data.name, paymentVerified: data.payment_verified, paymentProvider: data.payment_provider, eventoPago: eventoDelTicketEsPago(data), isWildcard: false, tipo, evento: evento?.name ?? null, comprobante })
   }
 
   const handleConfirmMansoTicket = async () => {
     if (!mansoTicketPending || !activeEvent) return
     setConfirming(true)
+
+    // Transferencia sin verificar: confirmar el ingreso ES verificar el pago
+    // (el botón lo dice). Queda registrado como cualquier "Verificar pago".
+    if (mansoTicketPending.eventoPago && !mansoTicketPending.paymentVerified) {
+      const { error } = await supabase
+        .from('ticket_registrations')
+        .update({ payment_verified: true })
+        .eq('token', mansoTicketPending.token)
+      if (error) {
+        setConfirming(false)
+        setAlertModal({ isOpen: true, message: 'No se pudo verificar el pago. Intentá de nuevo.', type: 'error' })
+        return
+      }
+    }
 
     if (mansoTicketPending.isWildcard) {
       const { error } = await supabase
@@ -479,13 +522,23 @@ export default function Entradas(): React.JSX.Element {
             {!validating && !showSuccess && mansoTicketPending && (
               <div className="space-y-4">
                 {mansoTicketPending.eventoPago && !mansoTicketPending.paymentVerified && (
-                  <div className="bg-orange-900/30 border border-orange-600/50 rounded-2xl px-4 py-3 text-center">
-                    <p className="text-orange-400 text-sm font-medium">Pago no verificado</p>
-                    <p className="text-orange-300/70 text-xs mt-1">
-                      {mansoTicketPending.paymentProvider === 'mercadopago'
-                        ? 'Mercado Pago todavía no acreditó este pago'
-                        : 'El comprobante aún no fue verificado por el staff'}
+                  <div className="bg-red-900/30 border border-red-500/60 rounded-2xl px-4 py-3 text-center">
+                    <p className="text-red-300 text-sm font-semibold">Pago sin verificar</p>
+                    <p className="text-red-200/80 text-xs mt-1">
+                      Nadie revisó todavía el comprobante. Miralo y confirmá que la plata entró antes de dejar pasar.
                     </p>
+                    {mansoTicketPending.comprobante ? (
+                      <a
+                        href={mansoTicketPending.comprobante}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block mt-2 text-sm text-white underline underline-offset-2"
+                      >
+                        Ver comprobante
+                      </a>
+                    ) : (
+                      <p className="text-red-200/80 text-xs mt-2">No subió comprobante.</p>
+                    )}
                   </div>
                 )}
                 <div className="bg-terra-900/20 border border-terra-700 rounded-2xl p-4 text-center">
@@ -497,7 +550,9 @@ export default function Entradas(): React.JSX.Element {
                   {mansoTicketPending.tipo && (
                     <p className="text-white/80 text-sm mt-0.5">{mansoTicketPending.tipo}</p>
                   )}
-                  <p className="text-terra-400 text-sm mt-1">Token válido — sin uso previo</p>
+                  <p className="text-terra-400 text-sm mt-1">
+                    {mansoTicketPending.eventoPago && !mansoTicketPending.paymentVerified ? 'Sin uso previo' : 'Token válido — sin uso previo'}
+                  </p>
                 </div>
                 <div className="flex gap-3 pt-2">
                   <button
@@ -512,7 +567,11 @@ export default function Entradas(): React.JSX.Element {
                     disabled={confirming}
                     className="flex-1 py-3 bg-terra-600 hover:bg-terra-500 disabled:opacity-50 text-white font-semibold rounded-xl transition-colors"
                   >
-                    {confirming ? 'Registrando...' : 'Confirmar ingreso'}
+                    {confirming
+                      ? 'Registrando...'
+                      : mansoTicketPending.eventoPago && !mansoTicketPending.paymentVerified
+                        ? 'Pago OK, dejar pasar'
+                        : 'Confirmar ingreso'}
                   </button>
                 </div>
               </div>

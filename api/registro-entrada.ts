@@ -50,5 +50,17 @@ export default async function handler(req: Request): Promise<Response> {
     )
   }
 
+  // En un evento pago el token tampoco sale acá: el token ES el QR, y quien
+  // lo tiene entra. Antes la respuesta lo traía, el front lo guardaba y
+  // /mi-entrada lo mostraba como válido con sólo subir una imagen cualquiera
+  // como comprobante. Ahora el QR llega únicamente por el mail que sale al
+  // verificar (daQr en mailEntradas.ts).
+  if (result.event.is_paid) {
+    return json({
+      tickets: result.tickets.map(t => ({ name: t.name })),
+      pendiente_verificacion: true,
+    }, result.status)
+  }
+
   return json({ tickets: result.tickets }, result.status)
 }

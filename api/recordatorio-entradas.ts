@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { adminClient, resolverBaseUrl } from './_lib/registro'
-import { mandar, FILTRO_VENDIDA, type FilaReclamada } from './_lib/mailEntradas'
+import { mandar, daQr, FILTRO_VENDIDA, type FilaReclamada } from './_lib/mailEntradas'
 
 export const config = {
   runtime: 'edge'
@@ -65,7 +65,7 @@ export default async function handler(req: Request): Promise<Response> {
         const ahora = new Date()
         const { data: eventos, error: errEv } = await supabase
           .from('events')
-          .select('id, name')
+          .select('id, name, is_paid')
           .is('closed_at', null)
           .gte('start_date', ahora.toISOString())
           .lt('start_date', new Date(ahora.getTime() + VENTANA_MS).toISOString())
@@ -80,7 +80,7 @@ export default async function handler(req: Request): Promise<Response> {
         // de Gestión (las de la web las avisa la web).
         const { data: pendientes, error: errPend } = await supabase
           .from('ticket_registrations')
-          .select('id, name, token, email, event_id')
+          .select('id, name, token, email, event_id, payment_verified')
           .in('event_id', eventos.map(e => e.id))
           .is('recordatorio_enviado_at', null)
           .not('is_banned', 'is', true)
@@ -94,7 +94,11 @@ export default async function handler(req: Request): Promise<Response> {
 
         // Un mail por persona y evento, con todas sus entradas adentro.
         const grupos = new Map<string, FilaReclamada[]>()
-        for (const f of (pendientes ?? []) as FilaReclamada[]) {
+        // En un evento pago, sólo con el pago verificado (daQr): el
+        // recordatorio lleva el QR.
+        const eventoPago = new Map(eventos.map(e => [e.id, e.is_paid as boolean]))
+        for (const f of (pendientes ?? []) as (FilaReclamada & { payment_verified: boolean })[]) {
+          if (!daQr(eventoPago.get(f.event_id) ?? null, f.payment_verified)) continue
           const clave = `${f.event_id}|${f.email.toLowerCase().trim()}`
           grupos.set(clave, [...(grupos.get(clave) ?? []), f])
         }

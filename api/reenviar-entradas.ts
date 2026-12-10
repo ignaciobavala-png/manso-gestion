@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { adminClient, json } from './_lib/registro'
-import { mandar, FILTRO_VENDIDA, type FilaReclamada } from './_lib/mailEntradas'
+import { mandar, daQr, FILTRO_VENDIDA, type FilaReclamada } from './_lib/mailEntradas'
 
 export const config = {
   runtime: 'edge'
@@ -42,7 +42,8 @@ interface Contexto {
 }
 
 interface FilaConEvento extends FilaReclamada {
-  events: { start_date: string | null; end_date: string | null; closed_at: string | null }
+  payment_verified: boolean
+  events: { start_date: string | null; end_date: string | null; closed_at: string | null; is_paid: boolean }
 }
 
 export default async function handler(req: Request, ctx?: Contexto): Promise<Response> {
@@ -123,10 +124,12 @@ async function reenviar(email: string, pedidoId: number, baseUrl: string, apiKey
   const supabase = adminClient()
 
   // Vendidas (espejo de entrada_vendida, como el resto de los mails), de
-  // Gestión y de la web: son de la persona y es el mismo QR.
+  // Gestión y de la web: son de la persona y es el mismo QR. En un evento
+  // pago, además, con el pago verificado (daQr): una transferencia sin
+  // revisar no recibe el QR por pedirlo acá.
   const { data, error } = await supabase
     .from('ticket_registrations')
-    .select('id, name, token, email, event_id, events!inner(start_date, end_date, closed_at)')
+    .select('id, name, token, email, event_id, payment_verified, events!inner(start_date, end_date, closed_at, is_paid)')
     .eq('email', email)
     .not('is_banned', 'is', true)
     .or(FILTRO_VENDIDA)
@@ -138,6 +141,7 @@ async function reenviar(email: string, pedidoId: number, baseUrl: string, apiKey
   const porEvento = new Map<string, FilaReclamada[]>()
   for (const f of (data ?? []) as unknown as FilaConEvento[]) {
     if (terminado(f.events, ahora)) continue
+    if (!daQr(f.events.is_paid, f.payment_verified)) continue
     const grupo = porEvento.get(f.event_id) ?? []
     grupo.push({ id: f.id, name: f.name, token: f.token, email: f.email, event_id: f.event_id })
     porEvento.set(f.event_id, grupo)

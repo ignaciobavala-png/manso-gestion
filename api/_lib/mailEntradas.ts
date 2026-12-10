@@ -27,6 +27,19 @@ export type AlcanceMail =
 export const FILTRO_VENDIDA =
   'payment_provider.is.null,payment_provider.not.in.(mercadopago,web),payment_verified.eq.true'
 
+/**
+ * Si el comprador puede tener el QR (mail, reenvío, recordatorio, "Mi
+ * entrada"). Más estricto que FILTRO_VENDIDA: en un evento pago hace falta
+ * el pago verificado, sea cual sea el medio. Una transferencia sin revisar
+ * ocupa cupo (entrada_vendida) pero no da QR: si no, cualquiera sube una
+ * imagen cualquiera como comprobante y entra.
+ *
+ * Espejo de public.entrada_con_qr (migración 060).
+ */
+export function daQr(eventoPago: boolean | null, pagoVerificado: boolean | null): boolean {
+  return eventoPago !== true || pagoVerificado === true
+}
+
 export interface FilaReclamada {
   id: string
   name: string

@@ -35,6 +35,17 @@ export function esVendida(r: EstadoEntrada): boolean {
 }
 
 /**
+ * Da QR al comprador (espejo de public.entrada_con_qr, migración 060).
+ *
+ * No es lo mismo que esVendida: una transferencia con comprobante ocupa cupo
+ * desde que se registra, pero en un evento pago el QR sale recién con el pago
+ * verificado. Antes alcanzaba con subir cualquier imagen para tener el QR.
+ */
+export function daQr(eventoPago: boolean | null | undefined, pagoVerificado: boolean | null | undefined): boolean {
+  return eventoPago !== true || pagoVerificado === true
+}
+
+/**
  * Compra en curso que ocupa cupo pero todavía no es una venta: checkout de MP
  * abierto, o reserva de la web (que puede no vencer sola: NULL = hasta que la
  * web la confirme o la libere).

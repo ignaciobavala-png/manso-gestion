@@ -235,6 +235,9 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
   const [uploadError, setUploadError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  // Transferencia en un evento pago: el QR no sale hasta que el staff
+  // verifica el comprobante, y llega por mail (api/registro-entrada.ts).
+  const [enRevision, setEnRevision] = useState(false)
   const [error, setError] = useState('')
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('transferencia')
   const [monedaExt, setMonedaExt] = useState<MonedaExterior>('USD')
@@ -662,6 +665,13 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
         setError(data.error || 'Algo salió mal. Intentá de nuevo.')
         submittingRef.current = false
         setSubmitting(false)
+        return
+      }
+
+      if (data.pendiente_verificacion) {
+        localStorage.setItem(LS_EMAIL, email.trim().toLowerCase())
+        setEnRevision(true)
+        setSubmitted(true)
         return
       }
 
@@ -1209,7 +1219,13 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
                     </svg>
                   </div>
                   <p className="text-white font-semibold text-sm">¡Entrada registrada!</p>
-                  <p className="text-gray-400 text-xs">Preparando tu QR...</p>
+                  {enRevision ? (
+                    <p className="text-gray-400 text-xs text-center max-w-xs">
+                      Estamos revisando tu comprobante. Cuando lo confirmemos te mandamos el QR a <span className="text-white">{email.trim().toLowerCase()}</span>.
+                    </p>
+                  ) : (
+                    <p className="text-gray-400 text-xs">Preparando tu QR...</p>
+                  )}
                 </div>
               ) : capacityInfo && capacityInfo.current >= capacityInfo.max ? (
                 <p className="text-center text-red-400 text-sm font-medium py-3">Evento completo</p>

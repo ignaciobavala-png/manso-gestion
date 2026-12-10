@@ -293,15 +293,24 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
           </a>
         )}
 
-        <div className={`rounded-2xl p-3 shadow-2xl ${isFinished || noVale ? 'bg-white/80' : 'bg-white'}`}>
-          <canvas ref={canvasRef} className={`block ${isFinished || noVale ? 'opacity-60' : ''}`} style={{ width: 200, height: 200 }} />
-        </div>
+        {/* Sin el QR a la vista, no a media opacidad: una captura de un QR
+            "apagado" se escanea igual, y para una transferencia sin
+            verificar eso era entrar con cualquier comprobante. */}
+        {noVale ? (
+          <div className="rounded-2xl border border-white/15 bg-white/5 flex items-center justify-center text-center px-6" style={{ width: 224, height: 224 }}>
+            <p className="text-white/60 text-xs">{ticket.estado === 'anulada' ? 'QR anulado' : 'El QR aparece cuando se confirme el pago'}</p>
+          </div>
+        ) : (
+          <div className={`rounded-2xl p-3 shadow-2xl ${isFinished ? 'bg-white/80' : 'bg-white'}`}>
+            <canvas ref={canvasRef} className={`block ${isFinished ? 'opacity-60' : ''}`} style={{ width: 200, height: 200 }} />
+          </div>
+        )}
 
         <p className="text-white font-bold text-lg mt-4">{ticket.name}</p>
         {ticket.estado === 'anulada' ? (
           <p className="text-red-400 text-xs mt-1">Esta entrada fue anulada: no sirve para entrar.</p>
         ) : ticket.estado === 'pendiente' ? (
-          <p className="text-amber-300 text-xs mt-1">El pago de esta entrada todavía no se confirmó.</p>
+          <p className="text-amber-300 text-xs mt-1 text-center">El pago de esta entrada todavía no se confirmó. Cuando lo verifiquemos te llega el QR por mail.</p>
         ) : (
           <p className="text-gray-400 text-xs mt-1">
             {isFinished ? 'Este evento ya finalizó.' : 'Mostrá este QR en la puerta de ingreso.'}
@@ -336,7 +345,7 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
       </div>
 
       <div className="border-t border-white/5 px-6 py-3 flex gap-2">
-        <GlowBorder className="flex-1">
+        {!noVale && <GlowBorder className="flex-1">
           <button
             onClick={handleDownload}
             disabled={downloading}
@@ -344,7 +353,7 @@ function TicketCard({ ticket, isFinished = false, vales }: { ticket: TicketData;
           >
             {downloading ? 'Generando...' : 'Descargar'}
           </button>
-        </GlowBorder>
+        </GlowBorder>}
         {!isFinished && !noVale && (
           <button
             onClick={handleCompartir}
