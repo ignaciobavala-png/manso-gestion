@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import NuevaComanda from '../../../components/NuevaComanda'
+import EditarComanda from '../../../components/EditarComanda'
 import { AvisoDeshacer, Cabecera, Vacio, type Deshacer } from '../../../components/Comanda'
 import { textoFallo, useComandas, usePantallaEncendida, useTablero, type Comanda } from '../../../lib/comandas'
 
@@ -10,7 +11,7 @@ import { textoFallo, useComandas, usePantallaEncendida, useTablero, type Comanda
  *
  * La caja no sigue el proceso: de avisar en la TV de Retirar y de entregar se
  * encarga la cocina. Acá solo queda el registro de lo que se cargó en la
- * noche (lo último arriba), para consultar o anular un error.
+ * noche (lo último arriba), para consultar, corregir número/nombre o anular.
  */
 
 const pesos = (n: number) => '$' + n.toLocaleString('es-AR')
@@ -18,9 +19,10 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: 
 
 export default function Comandas() {
   usePantallaEncendida()
-  const { comandas, cargando, error, enVivo, mover } = useComandas()
+  const { comandas, cargando, error, enVivo, mover, recargar } = useComandas()
   const [nueva, setNueva] = useState(false)
   const [aviso, setAviso] = useState<Deshacer | null>(null)
+  const [editando, setEditando] = useState<Comanda | null>(null)
   const cerrarAviso = useCallback(() => setAviso(null), [])
   const [tableroRef, tablero] = useTablero()
 
@@ -96,6 +98,11 @@ export default function Comandas() {
                         {anulada && ' · Anulada'}
                       </p>
                     </div>
+                    {!anulada && (
+                      <button onClick={() => setEditando(c)} className="shrink-0 border border-white/25 px-2.5 py-1.5 text-xs font-bold uppercase text-white/70">
+                        Editar
+                      </button>
+                    )}
                     {/* Anular solo mientras no se entregó: una vez retirada, queda en el registro. */}
                     {!anulada && c.estado !== 'entregado' && (
                       <button onClick={() => void anular(c)} className="shrink-0 border border-white/25 px-2.5 py-1.5 text-xs font-bold uppercase text-white/70">
@@ -112,6 +119,17 @@ export default function Comandas() {
 
       <AvisoDeshacer aviso={aviso} onCerrar={cerrarAviso} />
       {nueva && <NuevaComanda onCerrar={() => setNueva(false)} />}
+      {editando && (
+        <EditarComanda
+          c={editando}
+          onCerrar={() => setEditando(null)}
+          onGuardada={(texto) => {
+            setEditando(null)
+            setAviso({ texto })
+            void recargar()
+          }}
+        />
+      )}
     </div>
   )
 }

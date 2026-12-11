@@ -115,7 +115,7 @@ export function useComandas() {
     [cargar],
   )
 
-  return { comandas, cargando, error, enVivo, mover }
+  return { comandas, cargando, error, enVivo, mover, recargar: cargar }
 }
 
 /**

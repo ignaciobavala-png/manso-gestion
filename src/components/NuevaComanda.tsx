@@ -12,7 +12,9 @@ import { supabase } from '../lib/supabase'
  * Solo se carga comida (lo que en la Carta va a la cocina): las bebidas las
  * despacha la barra en el momento y no necesitan comanda.
  *
- * Al mandarla muestra el número en grande: es lo que se le dice a la persona.
+ * El número es el del talonario de papel que se le da a la persona (migración
+ * 061): así se la llama cuando la comida está lista. Si se deja vacío, sale
+ * uno automático. Al mandarla muestra el número en grande.
  */
 
 interface ProductoCarta {
@@ -29,6 +31,8 @@ const ERRORES: Record<string, string> = {
   producto_no_disponible: 'Algo de la comanda ya no está en la carta. Sacalo y probá de nuevo.',
   cantidad_invalida: 'Hasta 50 de cada cosa por comanda.',
   pedido_vacio: 'La comanda está vacía.',
+  numero_invalido: 'El número tiene que ser entre 1 y 999999.',
+  numero_repetido: 'Ese número ya lo tiene otra comanda que no se entregó. Revisá el talonario.',
 }
 
 export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
@@ -37,6 +41,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
   const [cat, setCat] = useState<string>('Todo')
   const [cant, setCant] = useState<Record<string, number>>({})
   const [nombre, setNombre] = useState('')
+  const [numero, setNumero] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
   const [hecha, setHecha] = useState<{ numero: number } | null>(null)
@@ -82,7 +87,11 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
     setEnviando(true)
     setError('')
     const items = lineas.map((p) => ({ id: p.id, cantidad: cant[p.id] }))
-    const { data, error: e } = await supabase.rpc('blur_comanda_crear', { p_items: items, p_nombre: nombre.trim() || null })
+    const { data, error: e } = await supabase.rpc('blur_comanda_crear', {
+      p_items: items,
+      p_nombre: nombre.trim() || null,
+      p_numero: numero ? Number(numero) : null,
+    })
     setEnviando(false)
     if (e) {
       const clave = Object.keys(ERRORES).find((k) => e.message.includes(k))
@@ -96,6 +105,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
   const otra = () => {
     setCant({})
     setNombre('')
+    setNumero('')
     setHecha(null)
     setError('')
   }
@@ -194,6 +204,15 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
               </ul>
             )}
             <div className="flex items-stretch gap-2">
+              <input
+                value={numero}
+                onChange={(e) => setNumero(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                inputMode="numeric"
+                placeholder="N°"
+                aria-label="Número del talonario (vacío: automático)"
+                title="Número del talonario. Vacío: automático"
+                className="w-20 shrink-0 border-2 border-white/30 bg-transparent px-2 text-center font-mono text-lg font-bold text-white outline-none placeholder:text-white/40 focus:border-white/70"
+              />
               <input
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value.slice(0, 40))}
