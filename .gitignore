@@ -5,3 +5,5 @@ dist/
 .mcp.json
 .vercel/
 supabase/.temp/
+.vercel
+.env*
