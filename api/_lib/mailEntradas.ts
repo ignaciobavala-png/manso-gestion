@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import { qrPngBase64 } from './qrPng'
 import { asuntoMail, htmlMailEntradas } from './mailEntradaHtml'
+import { esEventoBlur } from './eventoBlur'
 
 // Mail con el QR de cada entrada. Única puerta de envío: la usan el registro
 // por transferencia (al emitir la entrada) y los dos caminos de Mercado
@@ -192,8 +193,7 @@ export async function mandar(
 
   const qrs = await Promise.all(filas.map(f => qrPngBase64(`manso-ticket|${f.token}`)))
 
-  // Mismo criterio que src/lib/marcaEntrada.ts (y que la lista de Invitados).
-  const esBlur = /^blur/i.test((evento?.name ?? '').trim())
+  const esBlur = esEventoBlur(evento?.name)
 
   const datos = {
     eventoNombre: evento?.name ?? 'Manso',

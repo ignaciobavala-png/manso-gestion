@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { adminClient } from './_lib/registro'
 import { responder } from './_lib/blur'
+import { ILIKE_EVENTO_BLUR } from './_lib/eventoBlur'
 
 export const config = {
   runtime: 'edge',
@@ -75,7 +76,7 @@ export default async function handler(req: Request): Promise<Response> {
       if ((count ?? 0) >= MAX_FALLIDOS) return responder({ estado: 'demasiados_intentos' }, 429)
     }
 
-    const { data: eventos, error: errEv } = await supabase.from('events').select('id').ilike('name', 'BLUR%')
+    const { data: eventos, error: errEv } = await supabase.from('events').select('id').ilike('name', ILIKE_EVENTO_BLUR)
     if (errEv) throw new Error(errEv.message)
     const ids = (eventos ?? []).map((e) => e.id as string)
 

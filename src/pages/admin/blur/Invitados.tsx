@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { esReservada, esVendida, etiquetaEstado, etiquetaTipo } from '../../../lib/entradas'
 import { esStaff } from '../../../lib/staff'
+import { ILIKE_EVENTO_BLUR } from '../../../lib/marcaEntrada'
 
 /**
  * Lista de invitados del festival: una fila por entrada (una persona, un QR)
- * de TODOS los eventos BLUR de Gestión — hoy "BLUR", "BLUR + LANCHA" y
- * "BLUR + Estacionamiento" —, vendidas por la web, por la página de registro
+ * de TODOS los eventos BLUR de Gestión — los que tienen "BLUR" en el nombre:
+ * "BLUR", "BLUR + LANCHA", "FREE BLUR"… —, vendidas por la web, por la página de registro
  * o cargadas a mano. Solo lectura: se edita en Entradas.
  *
  * "Invitado" = entrada que cuenta como vendida (regla de lib/entradas, la
@@ -242,7 +243,7 @@ export default function Invitados() {
   useEffect(() => {
     let vivo = true
     ;(async () => {
-      const { data: evs, error: eEv } = await supabase.from('events').select('id, name').ilike('name', 'BLUR%').order('name')
+      const { data: evs, error: eEv } = await supabase.from('events').select('id, name').ilike('name', ILIKE_EVENTO_BLUR).order('name')
       if (!vivo) return
       if (eEv) {
         setError('No se pudieron leer los eventos.')

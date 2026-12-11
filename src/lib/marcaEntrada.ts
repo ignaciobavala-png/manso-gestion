@@ -6,14 +6,22 @@ import { fechaEntrada } from './entradasStorage'
  * que se descarga y el mail). Los eventos BLUR son otra marca: llevan el logo
  * y los colores de BLUR, no los de Manso.
  *
- * BLUR se reconoce por el nombre del evento, el mismo criterio que la lista de
- * Invitados (ilike 'BLUR%'): hoy "BLUR", "BLUR + LANCHA" y
- * "BLUR + Estacionamiento". Mantener en sync con api/_lib/mailEntradas.ts.
+ * BLUR se reconoce porque el evento tiene "BLUR" en el nombre, en cualquier
+ * lugar: "BLUR", "BLUR + LANCHA", pero también "FREE BLUR" y
+ * "ANDES X BLUR FESTIVAL". El mismo criterio está en api/_lib/eventoBlur.ts
+ * (que lo usan el mail y la activación en la app) y en la función
+ * blur_activar_rollo: cambiarlos juntos.
  */
 export type Marca = 'manso' | 'blur'
 
+/** Para `.ilike('name', …)`: los eventos de BLUR. */
+export const ILIKE_EVENTO_BLUR = '%BLUR%'
+
+export const esEventoBlur = (nombreEvento: string | null | undefined): boolean =>
+  /blur/i.test(nombreEvento ?? '')
+
 export const marcaDeEvento = (nombreEvento: string | null | undefined): Marca =>
-  /^blur/i.test((nombreEvento ?? '').trim()) ? 'blur' : 'manso'
+  esEventoBlur(nombreEvento) ? 'blur' : 'manso'
 
 /** La app de BLUR ("Mi cuenta" en /cuenta#t=…). Mismo valor que api/_lib/mailEntradas.ts. */
 export const URL_APP_BLUR = 'https://blur.mansoclub.com.ar'
