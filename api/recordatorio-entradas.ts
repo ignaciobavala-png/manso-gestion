@@ -86,6 +86,9 @@ export default async function handler(req: Request): Promise<Response> {
           .not('is_banned', 'is', true)
           .eq('origen', 'gestion')
           .or(FILTRO_VENDIDA)
+          // Credenciales del staff sin mail (BLUR › Staff): llevan uno
+          // interno que no existe. Mandarles rebota y daña el dominio.
+          .not('email', 'ilike', '%@manso.internal')
           .lt('registered_at', new Date(ahora.getTime() - RECIENTE_MS).toISOString())
           // PostgREST corta en 1000 filas. Lo que no entre queda sin marcar
           // y lo levanta la corrida de las 9:10.
