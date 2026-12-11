@@ -310,7 +310,11 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
       // "Comprar otra entrada". Nada impide comprar de nuevo — el límite por
       // email es una opción por evento (one_ticket_per_email) y la valida el
       // servidor, no esta pantalla.
-      if (!permitirOtra && tieneTickets(data.id)) {
+      // Evento gratis sin límite por email (FREE BLUR): siempre el formulario.
+      // Quien ya sacó una y vuelve al link quiere otra, y el botón "Comprar
+      // otra entrada" de /mi-entrada no lo encontraba nadie.
+      const usoLibre = !data.is_paid && !data.one_ticket_per_email
+      if (!permitirOtra && !usoLibre && tieneTickets(data.id)) {
         navigate('/mi-entrada')
         return
       }
