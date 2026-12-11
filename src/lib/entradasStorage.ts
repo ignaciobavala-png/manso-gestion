@@ -123,6 +123,9 @@ export const LS_TICKETS = (eventId: string) => `manso_tickets_${eventId}`
 export const LS_TS = (eventId: string) => `manso_tickets_ts_${eventId}`
 export const LS_END = (eventId: string) => `manso_tickets_end_${eventId}`
 export const LS_EMAIL = 'manso_email'
+/** Token del link de un evento privado. Sin él, "Comprar otra entrada" de
+ *  /mi-entrada abría el registro sin token y decía "evento no disponible". */
+export const LS_TOKEN_PRIVADO = (eventId: string) => `manso_token_privado_${eventId}`
 
 /** Margen para eventos sin end_date: un show que arranca a la noche termina
  *  de madrugada, así que se lo da por terminado medio día después. */

@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import PublicLayout from '../../components/PublicLayout'
-import { guardarTickets, tieneTickets, finDelEvento, direccionDelEvento, LS_EMAIL } from '../../lib/entradasStorage'
+import { guardarTickets, tieneTickets, finDelEvento, direccionDelEvento, LS_EMAIL, LS_TOKEN_PRIVADO } from '../../lib/entradasStorage'
 import { useCoworkLanding } from '../../hooks/useSeccionPublica'
 import { textoVales, TIPOS_VALE, limpiarOpciones, type EleccionVales, type OpcionesVales, type TipoVale } from '../../lib/vales'
 import { formatearPlata, parsearDatosCuenta, valorParaCopiar, MONEDAS_EXTERIOR, RED_EXTERIOR, type MonedaExterior } from '../../lib/pagoExterior'
@@ -303,6 +303,7 @@ function EventoForm({ eventParam, isSlug = false, privateToken, permitirOtra = f
 
       // Evento privado: verificar token en URL
       if (data.is_private && data.private_token !== privateToken) return
+      if (data.is_private && privateToken) localStorage.setItem(LS_TOKEN_PRIVADO(data.id), privateToken)
 
       // Ya tiene entradas de este evento en este dispositivo: por defecto se
       // lo manda a su QR, que es lo que busca quien reabre el link compartido.

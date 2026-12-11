@@ -9,7 +9,7 @@ import InstalarApp from '../../components/InstalarApp'
 import { guardarCredencial } from '../../lib/credencialCowork'
 import { TIPOS_VALE, textoVales, valesPorToken, type ValesDeEntrada } from '../../lib/vales'
 import { descargarBlob, marcaDeEvento, slugArchivo, tarjetaEntradaPng, URL_APP_BLUR } from '../../lib/marcaEntrada'
-import { fechaEntrada, infoEventos, urlMaps, descargarCalendario, guardarTickets, type InfoEvento, LS_END, LS_TICKETS } from '../../lib/entradasStorage'
+import { fechaEntrada, infoEventos, urlMaps, descargarCalendario, guardarTickets, type InfoEvento, LS_END, LS_TICKETS, LS_TOKEN_PRIVADO } from '../../lib/entradasStorage'
 
 interface TicketData {
   token: string
@@ -698,7 +698,10 @@ export default function MiEntrada() {
                   ver que este dispositivo ya tiene entradas del evento. */}
               {!grupo.isFinished && (
                 <button
-                  onClick={() => navigate(`/registro?event=${grupo.eventId}&otra=1`)}
+                  onClick={() => {
+                    const token = localStorage.getItem(LS_TOKEN_PRIVADO(grupo.eventId))
+                    navigate(`/registro?event=${grupo.eventId}&otra=1${token ? `&token=${encodeURIComponent(token)}` : ''}`)
+                  }}
                   className="w-full bg-neutral-900/80 hover:bg-neutral-800 text-white/55 hover:text-white/80 font-semibold py-4 rounded-2xl transition-all active:scale-95 text-sm"
                 >
                   {(grupos?.length ?? 0) > 1
