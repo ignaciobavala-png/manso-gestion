@@ -9,8 +9,10 @@ import { supabase } from '../lib/supabase'
  * directo a la cocina (blur_comanda_crear, migración 057). Se cobra antes de
  * cargarla: la comanda que llega a la cocina ya está paga.
  *
- * Solo se carga comida (lo que en la Carta va a la cocina): las bebidas las
- * despacha la barra en el momento y no necesitan comanda.
+ * Se carga toda la carta, comida y bebida: la cuenta que se cobra es una sola.
+ * La cocina y la pantalla de retiro solo ven lo que va a la cocina
+ * (va_a_cocina); una comanda de pura bebida queda en el registro de la caja y
+ * se entrega en el momento.
  *
  * El número es el del talonario de papel que se le da a la persona (migración
  * 061): así se la llama cuando la comida está lista. Si se deja vacío, sale
@@ -44,7 +46,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
   const [numero, setNumero] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
-  const [hecha, setHecha] = useState<{ numero: number } | null>(null)
+  const [hecha, setHecha] = useState<{ numero: number; cocina: boolean } | null>(null)
 
   useEffect(() => {
     void supabase
@@ -52,7 +54,6 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
       .select('id, nombre, categoria, precio, va_a_cocina')
       .eq('activo', true)
       .eq('vacante', false)
-      .eq('va_a_cocina', true)
       // `orden` es global: las categorías salen en el orden de la carta, no el alfabético.
       .order('orden')
       .order('nombre')
@@ -73,6 +74,8 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
   const lineas = (carta ?? []).filter((p) => cant[p.id])
   const total = lineas.reduce((t, p) => t + (p.precio ?? 0) * cant[p.id], 0)
   const unidades = lineas.reduce((n, p) => n + cant[p.id], 0)
+  // Solo si hay algo de cocina la comanda "va a la cocina"; la pura bebida se entrega en el momento.
+  const llevaCocina = lineas.some((p) => p.va_a_cocina)
 
   const sumar = (id: string, d: number) =>
     setCant((c) => {
@@ -99,7 +102,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
       return
     }
     const fila = (data as { numero: number }[] | null)?.[0]
-    setHecha({ numero: fila?.numero ?? 0 })
+    setHecha({ numero: fila?.numero ?? 0, cocina: llevaCocina })
   }
 
   const otra = () => {
@@ -127,7 +130,9 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
           <p className="font-mono text-sm font-bold uppercase tracking-[0.25em] text-[#f65200]">Decile su número</p>
           <p className="comanda-entra text-[clamp(96px,30vw,220px)] font-black leading-none tracking-tighter text-white tabular-nums">#{hecha.numero}</p>
           {nombre.trim() && <p className="text-3xl font-bold text-white">{nombre.trim()}</p>}
-          <p className="max-w-sm text-base text-white/70">La comida ya está en la pantalla de la cocina.</p>
+          <p className="max-w-sm text-base text-white/70">
+            {hecha.cocina ? 'La comida ya está en la pantalla de la cocina.' : 'Son solo bebidas: entregáselas ahora.'}
+          </p>
           <div className="flex w-full max-w-sm flex-col gap-3">
             <button onClick={otra} className="min-h-14 bg-[#f65200] text-lg font-bold uppercase text-black">+ Otra comanda</button>
             <button onClick={onCerrar} className="min-h-12 border-2 border-white/30 font-bold uppercase text-white">Volver a las comandas</button>
@@ -155,7 +160,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {errorCarta && <p className="text-sm text-red-200">{errorCarta}</p>}
             {carta === null && !errorCarta && <p className="py-10 text-center text-sm text-white/60">Cargando la carta…</p>}
-            {carta?.length === 0 && <p className="py-10 text-center text-sm text-white/60">No hay comida en la carta. En BLUR → Carta, marcá qué va a la cocina.</p>}
+            {carta?.length === 0 && <p className="py-10 text-center text-sm text-white/60">No hay productos en la carta. Cargalos en BLUR → Carta.</p>}
             <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {visibles.map((p) => {
                 const n = cant[p.id] ?? 0
@@ -234,7 +239,7 @@ export default function NuevaComanda({ onCerrar }: { onCerrar: () => void }) {
               disabled={lineas.length === 0 || enviando}
               className="mt-3 min-h-14 w-full bg-[#f65200] text-lg font-bold uppercase tracking-[0.04em] text-black disabled:opacity-35"
             >
-              {enviando ? 'Mandando…' : 'Mandar a cocina'}
+              {enviando ? 'Mandando…' : llevaCocina || lineas.length === 0 ? 'Mandar a cocina' : 'Registrar comanda'}
             </button>
           </div>
         </>

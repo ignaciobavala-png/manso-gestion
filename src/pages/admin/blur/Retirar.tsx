@@ -28,7 +28,8 @@ export default function Retirar() {
     const listos = comandas
       .filter((c) => c.estado === 'listo')
       .sort((a, b) => (b.listo_at ?? '').localeCompare(a.listo_at ?? ''))
-    const preparando = comandas.filter((c) => c.estado === 'preparando' || c.estado === 'cocinando' || c.estado === 'cocina_lista')
+    // Una comanda de pura bebida se entrega en la caja: no espera nada de la cocina.
+    const preparando = comandas.filter((c) => c.lleva_cocina && (c.estado === 'preparando' || c.estado === 'cocinando' || c.estado === 'cocina_lista'))
     return { listos, preparando }
   }, [comandas])
 

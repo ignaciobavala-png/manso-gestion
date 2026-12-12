@@ -26,9 +26,9 @@ export default function Comandas() {
   const cerrarAviso = useCallback(() => setAviso(null), [])
   const [tableroRef, tablero] = useTablero()
 
-  // Solo comandas con comida: las de antes que eran solo bebida no son de este canal.
+  // Todas las comandas, con o sin comida: la caja cobra la cuenta entera.
   const registro = useMemo(
-    () => comandas.filter((c) => c.lleva_cocina).sort((a, b) => b.creado_at.localeCompare(a.creado_at)),
+    () => [...comandas].sort((a, b) => b.creado_at.localeCompare(a.creado_at)),
     [comandas],
   )
   const validas = registro.filter((c) => c.estado !== 'cancelado')
@@ -52,11 +52,11 @@ export default function Comandas() {
   }
 
   const platos = (c: Comanda) =>
-    c.items.filter((i) => i.cocina).map((i) => `${i.cantidad} ${i.nombre}`).join(' · ')
+    c.items.map((i) => `${i.cantidad} ${i.nombre}`).join(' · ')
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pt-3">
-      <Cabecera titulo="Caja" bajada="Cobrá, cargá la comanda y la comida va a la cocina." enVivo={enVivo}>
+      <Cabecera titulo="Caja" bajada="Cobrá la cuenta entera, cargá la comanda: la comida va a la cocina y las bebidas se entregan acá." enVivo={enVivo}>
         <button onClick={() => setNueva(true)} className="hidden items-center gap-2 bg-[#f65200] px-4 py-2.5 font-bold uppercase text-black md:flex">
           <Plus size={20} aria-hidden /> Nueva comanda
         </button>
