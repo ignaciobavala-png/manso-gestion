@@ -65,14 +65,18 @@ export function useComandas() {
       .from('blur_pedidos')
       .select(COLUMNAS)
       .gte('creado_at', desde)
-      .order('creado_at', { ascending: true })
-      .limit(800)
+      // Las MÁS NUEVAS primero: si la noche pasa el tope, lo que se corta son las
+      // viejas, nunca las que la cocina todavía tiene que atender. Con el tope
+      // en orden ascendente (y la caja cargando bebidas) las últimas quedaban
+      // afuera de todas las pantallas.
+      .order('creado_at', { ascending: false })
+      .limit(1000)
     if (mio !== turno.current) return
     if (e) {
       setError('No se pudieron leer los pedidos. Reintentando…')
     } else {
       setError('')
-      setComandas(((data ?? []) as Comanda[]).map((c) => ({ ...c, total: Number(c.total) })))
+      setComandas(((data ?? []) as Comanda[]).reverse().map((c) => ({ ...c, total: Number(c.total) })))
     }
     setCargando(false)
   }, [])
